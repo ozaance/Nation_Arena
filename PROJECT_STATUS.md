@@ -44,9 +44,9 @@ Répartition des buts totaux par match : 0→151, 1→580, 2→1 026, 3→1 210,
 - Voix : `WebSpeechTTS` est le fournisseur navigateur par défaut ; ElevenLabs reste une activation explicite de régie, sans clé dans le dépôt.
 - Performance : le build est valide ; le chunk `main` de ~613 kB reste la priorité d’optimisation front-end suivante. La régie affiche déjà FPS et ms/frame pour la mesure réelle en aperçu.
 - Navigateur réel (Chromium intégré, match 3D, fenêtre active) : à 387×657 en qualité basse, **59,4 FPS**, p95 **17,5 ms**, heap JS **30,9 Mo** ; à 1080×1920 en qualité basse, **44,8 FPS**, p95 **50,1 ms**, heap JS **39,2 Mo** ; en qualité haute à 1080×1920, **23,7 FPS**, p95 **67,3 ms**, heap JS **39,6 Mo**. Fenêtres de mesure de 5–7 s : valeurs indicatives propres à cette machine et au serveur de développement. Le canvas WebGL, le score, le chrono, les pseudos et la régie connectée sont visibles ; journal régie sans erreur au moment de la vérification.
-- Aperçu Vercel : projet existant `nation-arena` identifié ; la production actuelle pointe sur `main` (`e9ba454`). Déploiement d’aperçu à effectuer uniquement sur la branche de mission.
-- Aucun déploiement ni modification de production effectué.
+- Aperçu Vercel : [diffusion de la branche](https://nation-arena-git-feature-gameplay-stab-1afe36-ozaances-projects.vercel.app/) (déploiement initial `dpl_61yEiHkDEw3UXZPsJnSXu6c8pKnb`, `READY`, HTTP 200). Projet `nation-arena` avec protection SSO des URL d’aperçu ; se connecter à Vercel si demandé. La régie statique est disponible à `/admin.html`, mais sa communication `BroadcastChannel` exige des onglets du même navigateur (cf. README).
+- Production vérifiée séparément : `nation-arena.vercel.app` pointe toujours sur `main` (`e9ba454`, déploiement `dpl_88GZMbN8haHbGWY6AD4LxecBvrZi`). Aucune fusion, promotion ni modification de production effectuée.
 
 ## Prochaine étape
 
-Traiter l’optimisation du chunk/rendu après mesure dans un aperçu local ou Vercel, puis revalider la fluidité sur matériel cible. Aucun bug moteur reproductible n’a été trouvé pendant la campagne longue.
+Mission 02 finalisée. À envisager dans une mission distincte : optimisation du rendu haute résolution et du chunk `main`, puis validation sur matériel cible. Aucun bug moteur reproductible n’a été trouvé pendant la campagne longue.
