@@ -1,0 +1,52 @@
+# État du projet — Mission 02
+
+Dernière mise à jour : 2026-12-13
+
+## Reprise
+
+- Mission en cours : stabilisation et optimisation du gameplay.
+- Branche de travail : `feature/gameplay-stabilization`.
+- Commit de départ : `e9ba454` (`main` et `origin/main` sont alignés).
+- Un worktree précédent existe sur `agents/mission-02-validation-et-optimisation-du-prototy`; il est propre et n’est pas modifié.
+- `AGENTS.md` est un fichier local non suivi par Git ; il est conservé.
+
+## Blocages d’environnement identifiés
+
+- Dans le sandbox Codex, `/usr/bin/git` échoue car `xcrun` cherche un outil absent à `/Library/Developer/CommandLineTools/usr/bin/xcrun`.
+- Dans le sandbox Codex, `npm` est refusé par le système (`operation not permitted`).
+- Git fonctionne avec accès hôte approuvé ; les commandes Node/npm devront être exécutées de la même façon si nécessaire.
+
+## Vérifications
+
+- Tests de référence : **8/8 réussis** (`npm test`).
+- Build de référence : **réussi** (`npm run build`, TypeScript + Vite).
+- Avertissement build : chunk principal minifié `main` d’environ **613 kB** (> 500 kB).
+- Tests après renforcement : **9 tests actifs réussis**, 1 test longue ignoré par défaut (`npm test`).
+- Simulation 5 000 matchs : **5 000/5 000 réussis** avec `RUN_STABILITY=1`. Première validation : **862,15 s** ; campagne détaillée avec comptage optimisé : **546,46 s**. Graines déterministes `i × 7919`, équipes de bots identiques, matchs à élimination directe de 90 s de jeu.
+
+### Statistiques détaillées (5 000 matchs)
+
+| Mesure | Résultat |
+| --- | ---: |
+| Victoires équipe 0 / équipe 1 | 2 497 / 2 503 (49,94 % / 50,06 %) |
+| Écart absolu des victoires | 6 matchs, soit 0,12 % de l’échantillon |
+| Buts | 16 020 ; moyenne 3,204/match ; min. 0, max. 12 |
+| Matchs avec au moins une équipe à 0 but | 1 549 (30,98 %) |
+| Tirs au but | 1 276 matchs (25,52 %) ; 13 218 tirs individuels |
+| Tirs / passes / arrêts / tacles | 70 355 / 287 179 / 44 353 / 60 248 |
+| Par match : tirs / passes / arrêts / tacles | 14,071 / 57,436 / 8,871 / 12,050 |
+| Interceptions / dribbles / poteaux / tirs manqués | 57 329 / 67 253 / 2 352 / 2 213 |
+| Plus longue simulation | 15 151 ticks, soit 252,52 s simulées (tirs au but compris) |
+| Résultats nuls non départagés / valeurs numériques invalides / matchs bloqués | 0 / 0 / 0 |
+
+Répartition des buts totaux par match : 0→151, 1→580, 2→1 026, 3→1 210, 4→1 019, 5→599, 6→286, 7→78, 8→38, 9→11, 10→1, 11→0, 12→1. Il s’agit d’un test de symétrie sur deux équipes de bots, pas d’une mesure de l’équité entre nations avec spectateurs.
+- Commandes : test explicite de l’acceptation et de l’application de **TIR**, **PASSE** et **SPRINT** ajouté.
+- Voix : `WebSpeechTTS` est le fournisseur navigateur par défaut ; ElevenLabs reste une activation explicite de régie, sans clé dans le dépôt.
+- Performance : le build est valide ; le chunk `main` de ~613 kB reste la priorité d’optimisation front-end suivante. La régie affiche déjà FPS et ms/frame pour la mesure réelle en aperçu.
+- Navigateur réel (Chromium intégré, match 3D, fenêtre active) : à 387×657 en qualité basse, **59,4 FPS**, p95 **17,5 ms**, heap JS **30,9 Mo** ; à 1080×1920 en qualité basse, **44,8 FPS**, p95 **50,1 ms**, heap JS **39,2 Mo** ; en qualité haute à 1080×1920, **23,7 FPS**, p95 **67,3 ms**, heap JS **39,6 Mo**. Fenêtres de mesure de 5–7 s : valeurs indicatives propres à cette machine et au serveur de développement. Le canvas WebGL, le score, le chrono, les pseudos et la régie connectée sont visibles ; journal régie sans erreur au moment de la vérification.
+- Aperçu Vercel : projet existant `nation-arena` identifié ; la production actuelle pointe sur `main` (`e9ba454`). Déploiement d’aperçu à effectuer uniquement sur la branche de mission.
+- Aucun déploiement ni modification de production effectué.
+
+## Prochaine étape
+
+Traiter l’optimisation du chunk/rendu après mesure dans un aperçu local ou Vercel, puis revalider la fluidité sur matériel cible. Aucun bug moteur reproductible n’a été trouvé pendant la campagne longue.

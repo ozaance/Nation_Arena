@@ -53,6 +53,23 @@ describe('Moteur de match', () => {
     expect(evs.length).toBe(2);
   });
 
+  it('applique TIR, PASSE et SPRINT au joueur inscrit', () => {
+    const r = new Roster(); r.register('u1', 'Alice', 'fra', true);
+    const evs: MatchEvents['cmd'][] = [];
+    const m = new Match(lineups(r), new RNG(11), (t, d) => { if (t === 'cmd') evs.push(d as MatchEvents['cmd']); });
+    while (m.phase !== 'play') m.step();
+    const p = m.playerOf('u1')!;
+
+    expect(m.request('u1', 'sprint')).toBe(true);
+    expect(p.sprintT).toBeGreaterThan(0);
+    expect(m.request('u1', 'shot')).toBe(true);
+    expect(p.wantShot).toBeGreaterThan(0);
+    expect(m.request('u1', 'pass')).toBe(true);
+    expect(p.wantPass).toBeGreaterThan(0);
+    expect(evs.map((e) => e.cmd)).toEqual(['sprint', 'shot', 'pass']);
+    expect(evs.every((e) => e.ok && e.userId === 'u1' && e.pid === p.i)).toBe(true);
+  });
+
   it('les tirs au but désignent toujours un vainqueur', () => {
     let n = 0;
     for (let i = 1; i <= 400 && n < 5; i++) { const r = run(i * 31); if (r.m.result!.pens) { n++; const [a, b] = r.m.result!.pens; expect(a).not.toBe(b); expect(r.m.result!.winner).toBe(a > b ? 0 : 1); } }
