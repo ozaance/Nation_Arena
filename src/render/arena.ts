@@ -6,8 +6,7 @@ import { nationById, type Nation } from '../engine/nations';
 import type { Game } from '../game/game';
 import { Stadium } from './stadium';
 import { chooseKits, deltaE, type Kit, type MatchKits } from './kits';
-import { loadSenegal, setSenegalLite, SenegalCharacter, SKIN_PRESETS, type SenegalAsset, type KitColours } from '../character/senegal';
-import type { Motion } from '../character/model';
+import { loadSenegal, setSenegalLite, SenegalCharacter, SKIN_PRESETS, type HeroMotion, type SenegalAsset, type KitColours } from '../character/senegal';
 
 export type Quality = 'low' | 'medium' | 'high';
 /** Caméra de match 9:16 (03C) : derrière l'action, regard vers la tribune d'honneur (+x) et le trophée. */
@@ -29,7 +28,9 @@ function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => 
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
-interface PlayerRig { g: THREE.Group; body: THREE.Group; head: THREE.Group; legL: THREE.Group; legR: THREE.Group; armL: THREE.Group; armR: THREE.Group; mouth: THREE.Mesh; details: THREE.Group; label: CSS2DObject; tag: HTMLDivElement; hero?: SenegalCharacter; motion?: Motion }
+interface PlayerRig { g: THREE.Group; body: THREE.Group; head: THREE.Group; legL: THREE.Group; legR: THREE.Group; armL: THREE.Group; armR: THREE.Group; mouth: THREE.Mesh; details: THREE.Group; label: CSS2DObject; tag: HTMLDivElement; hero?: SenegalCharacter; motion?: HeroMotion;
+  /** 03D : geste ponctuel imposé par un événement (passe, frappe, tacle, arrêt) et sa durée restante ; vitesse lissée. */
+  act?: HeroMotion; actT?: number; spd?: number }
 
 export class Arena {
   renderer: THREE.WebGLRenderer; labels = new CSS2DRenderer(); scene = new THREE.Scene();
@@ -76,8 +77,13 @@ export class Arena {
     if (new URLSearchParams(location.search).get('chars') !== 'proc') loadSenegal('match').then((a) => { if (a) { this.heroAsset = a; this.teamsKey = ''; } }).catch(() => undefined);
     this.setQuality(quality); this.resize();
     game.bus.on('goal', () => { this.goalAt = this.t; this.excitement = 1; this.burst(260, game.match!.ball.x, 3, game.match!.ball.z); });
-    game.bus.on('save', () => (this.excitement = Math.max(this.excitement, 0.7)));
-    game.bus.on('shot', () => (this.excitement = Math.max(this.excitement, 0.55)));
+    game.bus.on('save', (e) => { this.excitement = Math.max(this.excitement, 0.7); if (e.catch) this.act(e.pid, 'catch', 0.85); });
+    game.bus.on('shot', (e) => { this.excitement = Math.max(this.excitement, 0.55); this.act(e.pid, 'shot', 0.62); });
+    // 03D : gestes synchronisés sur les événements du moteur (rendu seul, aucune influence sur la simulation).
+    game.bus.on('pass', (e) => this.act(e.from, 'pass', 0.48));
+    game.bus.on('tackle', (e) => this.act(e.pid, 'slide', 0.62));
+    game.bus.on('goal', (e) => { if (!e.own && game.match?.phase !== 'penalties') { this.scorer = e.pid; this.goalsBy.set(e.pid, (this.goalsBy.get(e.pid) ?? 0) + 1); } else this.scorer = -1; });
+    game.bus.on('matchStart', () => { this.goalsBy.clear(); this.scorer = -1; });
     game.bus.on('champion', () => setTimeout(() => this.burst(600, 0, 9, 0), 1200));
     game.bus.on('gift', () => this.burst(120, 0, 8, 0));
   }
@@ -319,7 +325,7 @@ export class Arena {
     this.replaying = !!this.replay;
     if (s) this.apply(s, dt);
     this.trophy.visible = g.phase === 'ceremony';
-    if (this.trophy.visible) { this.trophy.rotation.y += dt * 0.6; this.trophy.position.set(0, 0, 0); this.ceremonyPose(); }
+    if (this.trophy.visible) { this.trophy.rotation.y += dt * 0.6; this.trophy.position.set(0, 0, 0); this.ceremonyPose(dt); }
     this.stadium.setCeremony(g.phase === 'ceremony'); this.stadium.update(this.t, this.excitement);
     this.animateConfetti(dt); this.cameraUpdate(dt, s);
     this.excitement = Math.max(0.15, this.excitement - dt * 0.12);
@@ -359,10 +365,20 @@ export class Arena {
       const o = i * NF; const [x, z, dir, run, sp, cel, sad, dive, kick] = s.p.subarray(o, o + NF);
       r.g.position.set(x, 0, z); r.g.rotation.y = dir;
       if (r.hero) {
-        const mo: Motion = dive ? 'dive' : cel ? 'celebrate' : kick > 0 ? 'shot' : sp < 0.45 ? 'idle' : sp < 2.6 ? 'walk' : sp < 5.6 ? 'run' : 'sprint';
-        if (mo !== r.motion) { r.motion = mo; r.hero.setMotion(mo); }
+        if (this.game.phase === 'ceremony') return; // 03D : ceremonyPose pilote seul les héros (sinon deux mouvements se disputent chaque image)
+        const adt = this.replaying ? dt * 0.5 : dt;
+        // 03D : vitesse lissée + hystérésis entre allures (plus de clignotement marche/course au voisinage d'un seuil).
+        const v = (r.spd = (r.spd ?? sp) + (sp - (r.spd ?? sp)) * (1 - Math.exp(-10 * adt)));
+        const cur = r.motion, h = 0.35;
+        const gait: HeroMotion = v < (cur === 'idle' ? 0.45 + h : 0.45) ? 'idle' : v < (cur === 'walk' || cur === 'idle' ? 2.6 + h : 2.6 - h) ? 'walk'
+          : v < (cur === 'sprint' ? 5.6 - h : 5.6 + h) ? (s.owner === i ? 'dribble' : 'run') : 'sprint';
+        // Gestes ponctuels : déclenchés par les événements, sinon par kickT (tirs au but, ralentis).
+        if (r.actT && r.actT > 0) r.actT -= adt; else if (kick > 0.2) { r.act = 'shot'; r.actT = 0.5; }
+        const busy = r.actT !== undefined && r.actT > 0;
+        const mo: HeroMotion = dive ? 'dive' : cel ? 'celebrate' : busy ? r.act! : sad ? 'sad' : gait;
+        r.hero.setMotion(mo, mo === 'celebrate' ? (i === this.scorer ? 3 : i % 3) : 0); r.motion = mo;
         r.hero.group.scale.x = dive < 0 ? -HERO_SCALE : HERO_SCALE; // plongeon miroir côté gauche
-        r.hero.update(this.replaying ? dt * 0.5 : dt); void sad; return;
+        r.hero.update(adt); return;
       }
       const k = Math.min(1, sp / 6), sw = Math.sin(run * 2.2) * k;
       r.legL.rotation.x = sw * 0.9; r.legR.rotation.x = kick > 0 ? -1.3 * (kick / 0.3) : -sw * 0.9;
@@ -381,12 +397,20 @@ export class Arena {
     void dt;
   }
 
-  private ceremonyPose() {
+  private ceremonyPose(dt: number) {
     const m = this.game.match; if (!m?.result) return; const w = m.result.winner;
+    let captain = -1, best = 0;
+    m.p.forEach((p, i) => { const n = (this.goalsBy.get(i) ?? 0) + (p.role === 0 ? 0 : 0.1); if (p.team === w && n > best) { best = n; captain = i; } }); // à égalité : un joueur de champ
+    const ca = Math.atan2(this.camera.position.z, this.camera.position.x); // angle réel (lissé) de la caméra de cérémonie
     this.rigs.forEach((r, i) => {
       const p = m.p[i]; if (p.team !== w) { r.g.visible = false; return; }
-      const a = (p.role / 5) * Math.PI * 2 + this.t * 0.25; r.g.position.set(Math.cos(a) * 2.6, 0, Math.sin(a) * 2.6); r.g.lookAt(0, 0, 0);
-      if (r.hero) { if (r.motion !== 'celebrate') { r.motion = 'celebrate'; r.hero.setMotion('celebrate'); } r.hero.group.scale.x = HERO_SCALE; r.hero.update(1 / 60); return; }
+      const a = ((p.role + 0.5) / 5) * Math.PI * 2 + ca; r.g.position.set(Math.cos(a) * 2.6, 0, Math.sin(a) * 2.6); r.g.lookAt(0, 0, 0); // 03D : décalé d'un demi-cran, personne entre la caméra et la coupe
+      if (r.hero) {
+        // 03D : le capitaine (meilleur buteur du match hors tirs au but, sinon un joueur de champ) soulève la coupe face à la caméra ; les autres célèbrent.
+        if (i === captain) { const c = ca; r.g.position.set(Math.cos(c) * 3.5, 0, Math.sin(c) * 3.5); r.g.lookAt(Math.cos(c) * 9, 0, Math.sin(c) * 9); } // au premier plan, face caméra, la grande coupe visible au-dessus
+        const mo: HeroMotion = i === captain ? 'trophy' : 'celebrate'; r.hero.setMotion(mo, i % 3); r.motion = mo;
+        r.hero.group.scale.x = HERO_SCALE; r.hero.update(dt); return;
+      }
       r.body.position.y = Math.abs(Math.sin(this.t * 6 + i)) * 0.4; r.armL.rotation.set(0, 0, -2.6); r.armR.rotation.set(0, 0, 2.6); r.head.rotation.x = 0; r.body.rotation.set(0, 0, 0);
     });
     this.ownerRing.visible = false;
@@ -486,6 +510,10 @@ export class Arena {
   private tmpV = new THREE.Vector3();
   private lblItems: { r: PlayerRig; x: number; y: number; w: number; h: number; z: number; k: number; base: number }[] = [];
   private lblPlaced: number[] = [];
+
+  /** 03D : impose un geste ponctuel au joueur pid (index du joueur dans le match). */
+  private act(pid: number, motion: HeroMotion, dur: number) { const r = this.rigs[pid]; if (r) { r.act = motion; r.actT = dur; } }
+  private scorer = -1; private goalsBy = new Map<number, number>();
 
   private camMode = ''; private camBall: THREE.Vector2 | null = null; private camVel = new THREE.Vector2(); private camWide = 0.5;
   dispose() { this.renderer.dispose(); this.renderer.domElement.remove(); this.labels.domElement.remove(); }

@@ -170,7 +170,7 @@ const BONES = ['Hips', 'Spine02', 'Spine01', 'Spine', 'neck', 'Head', 'LeftShoul
 type BoneName = typeof BONES[number];
 type Pose = Partial<Record<BoneName, [number, number, number]>>; // rotations espace modèle (rad) X, Y, Z
 
-const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _qb = new THREE.Quaternion();
 const s = Math.sin, c = Math.cos, PI = Math.PI;
 const ease = (k: number) => k * k * (3 - 2 * k);
 const seg = (t: number, a: number, b: number) => ease(THREE.MathUtils.clamp((t - a) / (b - a), 0, 1));
@@ -178,25 +178,39 @@ const seg = (t: number, a: number, b: number) => ease(THREE.MathUtils.clamp((t -
 /** Bras ramenés le long du corps depuis la pose A de l'export (≈ 45°). */
 const ARMS_DOWN = 0.62;
 
+/** Mouvements du héros : ceux du laboratoire + états propres au match (03D). */
+export type HeroMotion = Motion | 'sad' | 'dribble' | 'catch';
+/** Mouvements cycliques de déplacement : la phase de foulée est continue entre eux (pas de « saut » de pas). */
+const GAIT: Partial<Record<HeroMotion, number>> = { walk: .95, run: 1.45, dribble: 1.4, sprint: 1.85 };
+/** Laboratoire : période de répétition des gestes ponctuels. */
+const LOOP: Partial<Record<HeroMotion, number>> = { shot: 1.4, pass: 1.1, slide: 1.4, dive: 1.8, catch: 1.3 };
+/** Fondu (s) vers chaque mouvement : court pour les gestes liés au ballon, plus long pour les attitudes. */
+const FADE: Partial<Record<HeroMotion, number>> = { shot: .05, pass: .06, dive: .06, slide: .07, catch: .07, celebrate: .2, sad: .35, trophy: .3, idle: .22 };
+
 interface Root { x: number; y: number; z: number; rootX: number; rootZ: number; cup: boolean }
-/** out.y = hauteur au-dessus du sol (saut) ; le contact au sol est calculé ensuite par cinématique. */
-function pose(motion: Motion, t: number, out: Root): Pose {
+/** out.y = hauteur au-dessus du sol (saut) ; le contact au sol est calculé ensuite par cinématique.
+ *  t = temps depuis le début du mouvement ; ph = phase de foulée continue (tours) ; v = variante (célébrations). */
+function pose(motion: HeroMotion, t: number, out: Root, ph = 0, v = 0): Pose {
   out.x = 0; out.y = 0; out.z = 0; out.rootX = 0; out.rootZ = 0; out.cup = false;
   const p: Pose = {};
-  const add = (b: BoneName, x = 0, y = 0, z = 0) => { const v = p[b] ?? [0, 0, 0]; p[b] = [v[0] + x, v[1] + y, v[2] + z]; };
+  const add = (b: BoneName, x = 0, y = 0, z = 0) => { const q = p[b] ?? [0, 0, 0]; p[b] = [q[0] + x, q[1] + y, q[2] + z]; };
   // Convention : x>0 penche/plie vers l'avant pour le tronc et le genou ; pour cuisses/bras, x<0 = vers l'avant.
   const arms = (l: number, r: number) => { add('LeftArm', 0, 0, -l); add('RightArm', 0, 0, r); };
-  const locomotion = (freq: number, thigh: number, knee: number, arm: number, lean: number, bob: number) => {
-    const ph = t * freq * 2 * PI;
-    add('LeftUpLeg', thigh * s(ph)); add('RightUpLeg', -thigh * s(ph));
-    add('LeftLeg', knee * Math.max(0, -c(ph)) + .08); add('RightLeg', knee * Math.max(0, c(ph)) + .08);
-    add('LeftFoot', -.15 * s(ph)); add('RightFoot', .15 * s(ph));
+  const legs = (thigh: number, knee: number, bob: number) => {
+    const a = ph * 2 * PI;
+    add('LeftUpLeg', thigh * s(a)); add('RightUpLeg', -thigh * s(a));
+    add('LeftLeg', knee * Math.max(0, -c(a)) + .08); add('RightLeg', knee * Math.max(0, c(a)) + .08);
+    add('LeftFoot', -.15 * s(a)); add('RightFoot', .15 * s(a));
+    out.y = bob * Math.abs(s(a)) * .5;
+    return a;
+  };
+  const locomotion = (thigh: number, knee: number, arm: number, lean: number, bob: number) => {
+    const a = legs(thigh, knee, bob);
     arms(ARMS_DOWN - .08, ARMS_DOWN - .08);
-    add('LeftArm', -arm * s(ph)); add('RightArm', arm * s(ph));
+    add('LeftArm', -arm * s(a)); add('RightArm', arm * s(a));
     add('LeftForeArm', -.35 - arm * .5); add('RightForeArm', -.35 - arm * .5);
-    add('Spine', lean); add('Spine01', 0, .12 * arm * s(ph)); add('Hips', 0, -.08 * arm * s(ph));
+    add('Spine', lean); add('Spine01', 0, .12 * arm * s(a)); add('Hips', 0, -.08 * arm * s(a));
     add('Head', -lean * .6);
-    out.y = bob * Math.abs(s(ph)) * .5;
   };
   switch (motion) {
     case 'idle': {
@@ -206,37 +220,77 @@ function pose(motion: Motion, t: number, out: Root): Pose {
       add('LeftUpLeg', -.04, 0, .03); add('RightUpLeg', -.04, 0, -.03); add('LeftLeg', .08); add('RightLeg', .08);
       break;
     }
-    case 'walk': locomotion(.95, .38, .55, .32, .04, .02); break;
-    case 'run': locomotion(1.45, .72, 1.15, .62, .16, .05); break;
-    case 'sprint': locomotion(1.85, .92, 1.45, .85, .28, .07); break;
+    case 'walk': locomotion(.38, .55, .32, .04, .02); break;
+    case 'run': locomotion(.72, 1.15, .62, .16, .05); break;
+    case 'sprint': locomotion(.92, 1.45, .85, .28, .07); break;
+    case 'dribble': {
+      // Conduite de balle : foulées plus courtes, buste penché sur le ballon, bras écartés pour l'équilibre.
+      locomotion(.55, 1.0, .35, .24, .035);
+      arms(-.12, -.12); add('Head', .18);
+      break;
+    }
     case 'pass': case 'shot': {
-      const shot = motion === 'shot', T = shot ? 1.7 : 1.3, k = (t % T) / T;
-      const back = seg(k, .05, .38) * (1 - seg(k, .38, .55)), swing = seg(k, .38, .58) * (1 - seg(k, .75, 1));
-      const reach = shot ? 1.45 : .95;
-      add('RightUpLeg', .85 * back - reach * swing, shot ? 0 : -.6 * swing);
-      add('RightLeg', 1.25 * back + .15 * swing);
+      // 03D : le moteur frappe le ballon à t = 0 ; le contact visuel arrive en ≈ 0,07 s, suivi d'un accompagnement.
+      const shot = motion === 'shot', end = shot ? .62 : .48;
+      const back = 1 - seg(t, 0, .07);
+      const swing = seg(t, 0, shot ? .14 : .12) * (1 - seg(t, end * .55, end));
+      const reach = shot ? 1.5 : .9;
+      add('RightUpLeg', .85 * back - reach * swing, shot ? 0 : -.55 * swing);
+      add('RightLeg', 1.25 * back + .12 * swing);
       add('RightFoot', shot ? .35 * swing : 0);
-      add('LeftLeg', .25); add('LeftUpLeg', -.12);
-      arms(ARMS_DOWN - .35 * (back + swing), ARMS_DOWN - .15);
+      add('LeftLeg', .25 * (back + swing)); add('LeftUpLeg', -.12 * (back + swing));
+      arms(ARMS_DOWN - .35 * (back + swing), ARMS_DOWN - .15 - (shot ? .25 * swing : 0));
       add('LeftArm', -.35 * swing); add('RightArm', .3 * back);
       add('Spine', (shot ? .22 : .1) * swing - .1 * back, .15 * swing);
+      if (shot) out.y = .06 * swing * (1 - seg(t, .14, .3));
       break;
     }
     case 'celebrate': {
-      const j = Math.abs(s(t * 4.2));
-      arms(-1.85, -1.85); add('LeftForeArm', 0, 0, -.35); add('RightForeArm', 0, 0, .35);
-      add('Spine', -.12); add('Head', -.2);
-      add('LeftUpLeg', -.3 * j); add('RightUpLeg', -.3 * j); add('LeftLeg', .55 * j); add('RightLeg', .55 * j);
-      out.y = .16 * j; break;
+      if (v === 3) {
+        // Buteur : glissade à genoux, bras ouverts vers le ciel (les genoux deviennent l'appui au sol).
+        const k = seg(t, 0, .35), w = s(t * 2.4);
+        add('LeftUpLeg', -.15 * k); add('RightUpLeg', -.15 * k); add('LeftLeg', 1.75 * k); add('RightLeg', 1.75 * k);
+        add('LeftFoot', -.6 * k); add('RightFoot', -.6 * k);
+        arms(-1.55 * k + ARMS_DOWN * (1 - k), -1.55 * k + ARMS_DOWN * (1 - k)); add('LeftForeArm', 0, 0, -.25); add('RightForeArm', 0, 0, .25);
+        add('Spine', -.3 * k); add('Head', -.35 * k, .1 * w);
+      } else if (v === 1) {
+        // « Avion » : bras à l'horizontale, buste qui bascule d'un côté à l'autre, petits pas.
+        const a = legs(.35, .6, .04), w = s(t * 2.6);
+        arms(-.72, -.72); add('LeftArm', 0, 0, .15 * w); add('RightArm', 0, 0, .15 * w);
+        add('Spine', -.05, 0, .22 * w); add('Head', -.15, 0, -.1 * w); void a;
+      } else if (v === 2) {
+        // Poing levé rythmé, l'autre bras serré, rebonds sur place.
+        const j = Math.abs(s(t * 5)), pump = .5 + .5 * s(t * 10);
+        arms(ARMS_DOWN, -2.15 - .3 * pump); add('RightForeArm', 0, 0, .7 - .45 * pump); add('LeftForeArm', -.9);
+        add('LeftUpLeg', -.25 * j); add('RightUpLeg', -.25 * j); add('LeftLeg', .45 * j); add('RightLeg', .45 * j);
+        add('Spine', -.08); add('Head', -.22);
+        out.y = .1 * j;
+      } else {
+        const j = Math.abs(s(t * 4.2));
+        arms(-2.0, -2.0); add('LeftForeArm', 0, 0, -.35); add('RightForeArm', 0, 0, .35);
+        add('Spine', -.12); add('Head', -.2);
+        add('LeftUpLeg', -.3 * j); add('RightUpLeg', -.3 * j); add('LeftLeg', .55 * j); add('RightLeg', .55 * j);
+        out.y = .16 * j;
+      }
+      break;
+    }
+    case 'sad': {
+      // Déception : tête basse qui se balance, épaules rentrées, bras ballants.
+      const k = seg(t, 0, .6);
+      arms(ARMS_DOWN + .05, ARMS_DOWN + .05); add('LeftForeArm', -.1); add('RightForeArm', -.1);
+      add('Spine', .2 * k); add('Spine01', .08 * k); add('Head', .5 * k, .18 * s(t * 1.3) * k);
+      add('LeftUpLeg', -.04); add('RightUpLeg', -.04); add('LeftLeg', .1); add('RightLeg', .1);
+      break;
     }
     case 'slide': {
-      const k = seg((t % 2.2) / 2.2, 0, .3);
-      // Corps incliné vers l'arrière, jambe gauche tendue au ras du sol, jambe droite repliée, appui main droite.
-      add('LeftUpLeg', -.55 * k); add('LeftLeg', .05); add('LeftFoot', .5 * k);
-      add('RightUpLeg', .25 * k); add('RightLeg', 1.7 * k);
-      add('Spine', .25 * k); add('Head', .45 * k);
-      arms(ARMS_DOWN - .5 * k, ARMS_DOWN - .1); add('LeftArm', -.6 * k); add('RightArm', .55 * k);
-      out.rootX = -1.05 * k; out.z = .5 * k; break;
+      // 03D : tacle en fente (bref, non cyclique) — la glissade au sol de 03B ne tenait pas avec le recalage au sol.
+      // Jambe droite tendue au ras du sol vers le ballon, genou d'appui fléchi, buste penché, bras d'équilibre.
+      const k = seg(t, 0, .12) * (1 - seg(t, .42, .62));
+      add('RightUpLeg', -1.05 * k, -.2 * k); add('RightLeg', .05 * k); add('RightFoot', .35 * k);
+      add('LeftUpLeg', .35 * k); add('LeftLeg', 1.25 * k); add('LeftFoot', -.25 * k);
+      add('Spine', .38 * k); add('Spine01', .1 * k, -.15 * k); add('Head', -.25 * k);
+      arms(ARMS_DOWN - .55 * k, ARMS_DOWN - .45 * k); add('LeftArm', -.45 * k); add('RightArm', .5 * k);
+      break;
     }
     case 'save': {
       const k = .5 + .5 * s(t * 3);
@@ -247,18 +301,28 @@ function pose(motion: Motion, t: number, out: Root): Pose {
       add('LeftForeArm', -.6); add('RightForeArm', -.6);
       break;
     }
+    case 'catch': {
+      // Arrêt bloqué : le gardien s'accroupit et ramène le ballon contre la poitrine.
+      const k = seg(t, 0, .1) * (1 - seg(t, .6, .85));
+      add('LeftUpLeg', -.4 * k, 0, .15 * k); add('RightUpLeg', -.4 * k, 0, -.15 * k); add('LeftLeg', .8 * k); add('RightLeg', .8 * k);
+      add('Spine', .35 * k); add('Head', -.1 * k);
+      arms(ARMS_DOWN * (1 - k) - .1 * k, ARMS_DOWN * (1 - k) - .1 * k); add('LeftArm', -1.0 * k); add('RightArm', -1.0 * k);
+      add('LeftForeArm', -1.1 * k); add('RightForeArm', -1.1 * k);
+      break;
+    }
     case 'dive': {
-      const k = seg((t % 2) / 2, .05, .45) * (1 - seg((t % 2) / 2, .8, 1));
+      // 03D : extension complète en 0,2 s (au lieu de ≈ 0,9 s), puis le gardien reste au sol tant que le moteur maintient le plongeon.
+      const k = seg(t, 0, .2);
       arms(-1.6 * k + ARMS_DOWN * (1 - k), -1.4 * k + ARMS_DOWN * (1 - k));
       add('LeftUpLeg', 0, 0, .25 * k); add('RightLeg', .7 * k); add('Spine', 0, 0, .15 * k);
-      out.rootZ = -1.3 * k; out.x = -.85 * k; out.y = .35 * k * (1 - seg((t % 2) / 2, .45, .8)); break;
+      out.rootZ = -1.3 * k; out.x = -.85 * k; out.y = .4 * k * (1 - seg(t, .22, .55)); break;
     }
     case 'trophy': {
-      const b = Math.abs(s(t * 3));
+      const b = Math.abs(s(t * 3)), k = seg(t, 0, .5);
       // Coupe brandie d'une main sur le côté (dégagée de la tête volumineuse), poing gauche levé.
-      arms(-1.95, -1.15); add('LeftForeArm', -.5, 0, -.3); add('RightForeArm', 0, 0, -.25); add('RightArm', -.15);
-      add('Head', -.25); add('Spine', -.06);
-      out.y = .03 * b; out.cup = true; break;
+      arms(-1.95 * k + ARMS_DOWN * (1 - k), -1.15 * k + ARMS_DOWN * (1 - k)); add('LeftForeArm', -.5 * k, 0, -.3 * k); add('RightForeArm', 0, 0, -.25 * k); add('RightArm', -.15 * k);
+      add('Head', -.25 * k); add('Spine', -.06 * k);
+      out.y = .05 * b * k; out.cup = true; break;
     }
   }
   return p;
@@ -282,8 +346,17 @@ export class SenegalCharacter {
   private mesh!: THREE.SkinnedMesh;
   private readonly baseMaterial: THREE.MeshStandardMaterial;
   private material?: THREE.Material;
-  private motion: Motion = 'idle';
+  private motion: HeroMotion = 'idle';
+  private variant = 0;
   private t = 0;
+  /** Phase de foulée continue (tours) et fréquence lissée entre marche, course, conduite et sprint. */
+  private phase = 0; private freq = 0;
+  /** Fondu enchaîné (03D) : pose de départ figée au changement de mouvement. */
+  private readonly fromQ = new Map<THREE.Bone, THREE.Quaternion>();
+  private readonly fromRoot: Root = { x: 0, y: 0, z: 0, rootX: 0, rootZ: 0, cup: false };
+  private fade = 0; private fadeT = 1;
+  /** Laboratoire : rejoue en boucle les gestes ponctuels (frappe, plongeon…) ; en match ils ne sont joués qu'une fois. */
+  loop = false;
   private readonly cup = trophy();
   private readonly out: Root = { x: 0, y: 0, z: 0, rootX: 0, rootZ: 0, cup: false };
   /** Articulations servant au contact avec le sol, avec l'épaisseur de chair autour de chacune (m). */
@@ -322,11 +395,24 @@ export class SenegalCharacter {
     this.mesh.material = this.material;
   }
 
-  setMotion(motion: Motion) { this.motion = motion; this.t = 0; }
+  setMotion(motion: HeroMotion, variant = 0) {
+    if (motion === this.motion && variant === this.variant) return;
+    // Fondu : on mémorise la pose actuelle et on s'en éloigne progressivement.
+    for (const bone of this.rest.keys()) { let q = this.fromQ.get(bone); if (!q) this.fromQ.set(bone, (q = new THREE.Quaternion())); q.copy(bone.quaternion); }
+    Object.assign(this.fromRoot, this.out);
+    this.fade = FADE[motion] ?? .2; this.fadeT = 0;
+    // Les allures enchaînent la foulée en cours ; les autres mouvements repartent de leur début.
+    if (!(GAIT[motion] && GAIT[this.motion])) this.t = 0;
+    this.motion = motion; this.variant = variant;
+  }
 
   update(dt: number) {
     this.t += dt;
-    const p = pose(this.motion, this.t, this.out);
+    const period = LOOP[this.motion]; if (this.loop && period) this.t %= period;
+    const g = GAIT[this.motion];
+    this.freq = g ? (this.freq ? this.freq + (g - this.freq) * (1 - Math.exp(-8 * dt)) : g) : 0;
+    this.phase = (this.phase + this.freq * dt) % 1;
+    const p = pose(this.motion, this.t, this.out, this.phase, this.variant);
     for (const [bone, r] of this.rest) bone.quaternion.copy(r.local);
     for (const name of BONES) {
       const rot = p[name]; if (!rot) continue;
@@ -335,6 +421,13 @@ export class SenegalCharacter {
       // q_local = parentRest⁻¹ · q_model · parentRest · restLocal
       _q.setFromEuler(_e.set(rot[0], rot[1], rot[2], 'YXZ'));
       bone.quaternion.copy(r.parentInv).multiply(_q).multiply(r.parent).multiply(r.local);
+    }
+    if (this.fadeT < 1) {
+      this.fadeT = Math.min(1, this.fadeT + dt / this.fade);
+      const w = ease(this.fadeT), o = this.out, f = this.fromRoot;
+      for (const bone of this.rest.keys()) { const q = this.fromQ.get(bone); if (q) { _qb.copy(bone.quaternion); bone.quaternion.copy(q).slerp(_qb, w); } }
+      o.x = f.x + (o.x - f.x) * w; o.y = f.y + (o.y - f.y) * w; o.z = f.z + (o.z - f.z) * w;
+      o.rootX = f.rootX + (o.rootX - f.rootX) * w; o.rootZ = f.rootZ + (o.rootZ - f.rootZ) * w;
     }
     // Contact au sol : on recale l'articulation la plus basse à sa hauteur de repos (pas de flottement ni d'enfoncement).
     this.model.position.set(this.out.x, 0, this.out.z);

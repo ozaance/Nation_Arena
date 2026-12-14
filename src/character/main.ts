@@ -58,7 +58,7 @@ const createPlayers=()=>{
     const p:LabPlayer=useSenegal&&senegalAsset
       ?new SenegalCharacter(senegalAsset,count===1?look(kitId,shirtNumber,skinId):look(i<5?'sen':'fra',String(i<5?i+6:i-4),SKIN_ROTATION[i%5]))
       :new CharacterInstance(source,gltf.animations,count===1?nation:i<5?'bra':'fra');
-    p.setMotion(motion);p.group.position.set(count===1?0:(i<5?-.82:.82),0,count===1?0:((i%5)-2)*1.08);
+    if(p instanceof SenegalCharacter)p.loop=true;p.setMotion(motion);p.group.position.set(count===1?0:(i<5?-.82:.82),0,count===1?0:((i%5)-2)*1.08);
     p.group.scale.setScalar(count===1?1:.8);
     p.group.rotation.y=0;
     scene.add(p.group);players.push(p);

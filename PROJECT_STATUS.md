@@ -1,6 +1,26 @@
-# Mission 03C-BIS — WORLD CUP ARENA PREMIUM : finalisation validée par l'utilisateur (2026-12-14)
+# Mission 03D — Finalisation des animations : CLÔTURÉE (2026-12-14)
 
-Dernière mise à jour : 2026-12-14 (Claude Code). Détails : `docs/03C-BIS/RAPPORT.md`. Commit de finalisation local sur `feature/visual-overhaul`.
+Dernière mise à jour : 2026-12-14 (Claude Code). Détails : `docs/03D/RAPPORT.md`. Validée définitivement par le porteur du projet, limitations acceptées ; aucune retouche graphique ou d'animation supplémentaire demandée.
+
+- **Corrigé :**
+  - frappe synchronisée avec le départ du ballon ;
+  - passes, tacles, captations du gardien et déception désormais animés (sur événements moteur existants) ;
+  - plongeon rapide non bouclé ;
+  - foulée continue et fondus courts entre les mouvements (plus de sauts de pose) ;
+  - conduite de balle ;
+  - 4 célébrations ;
+  - cérémonie : capitaine face caméra avec la coupe, grande coupe non masquée.
+- **Conservé :** attente, allures, arrêts du gardien, direction artistique, personnages, stade, maillots, interface. `src/engine/` intact.
+- **Performances** (420 s, plusieurs matchs, Intel HD 6000) : basse 55,1 FPS (avant 50,5) ; moyenne 50,0–50,9 FPS (avant 50,1–53,9, variance machine). Aucune régression ; 30 FPS tenus partout.
+- **Contrôles :** `npm test` 38 réussis, 1 ignoré ; build OK ; rien de privé dans `dist/`.
+- **Livrables privés :** vidéo de 30 s à 1080×1920, planches de poses, captures tirs au but et cérémonie dans `private-assets/captures-03d/`.
+- **Limitations acceptées :** joueurs procéduraux (preview Vercel) non retouchés ; tacle en fente debout (pas de glissade au sol) ; passe rejouée affichée comme une frappe pendant le ralenti ; aucune célébration de but dans la vidéo de 30 s (couvertes par les captures).
+- **Git :** commit sur `feature/visual-overhaul`, poussé avec autorisation (preview Vercel automatique autorisée). Pas de fusion vers `main`, pas de production.
+- **Suite :** en attente d'instructions.
+
+# Mission 03C-BIS — WORLD CUP ARENA PREMIUM : CLÔTURÉE (2026-12-14)
+
+Dernière mise à jour : 2026-12-14 (Claude Code). Détails : `docs/03C-BIS/RAPPORT.md`. Commit `8f956a6` poussé sur `feature/visual-overhaul`.
 
 - **Rendu validé :** supporters humanoïdes, gradins avec allées, toit et projecteurs ; pelouse tondue, filets lisibles ; trophée original ; vrais drapeaux SVG (Wikimedia, domaine public) ; caméra dynamique ; interface allégée ; kits domicile/extérieur avec choix automatique par contraste.
 - **Finalisation :** matériau allégé des héros en qualités basse et moyenne (visuellement quasi identique), calcul d'appui au sol optimisé, aucune recompilation en plein match.
@@ -12,8 +32,12 @@ Dernière mise à jour : 2026-12-14 (Claude Code). Détails : `docs/03C-BIS/RAPP
 - **Correctif :** le ballon n'était plus affiché depuis l'aperçu 03C-BIS (ligne neutralisée par un commentaire). Corrigé avant commit, vidéo refaite.
 - **Livrables privés :** captures et vidéo de 30 s à 1080×1920 dans `private-assets/captures-03cbis/final/`.
 - **Contrôles :** `npm test` 38 réussis, 1 ignoré ; build OK ; rien de privé dans `dist/`.
-- **Git :** commit local. Push suspendu : chaque push sur `feature/visual-overhaul` déclenche automatiquement un déploiement Preview Vercel (projet `nation-arena` lié au dépôt GitHub). Le push attend l'accord explicite de l'utilisateur.
-- **Non fait :** push, fusion, déploiement manuel, 03D.
+- **Git :** `8f956a6` poussé avec autorisation sur `feature/visual-overhaul`. `main` est inchangé (`e9ba454`).
+- **Preview Vercel :** déploiement automatique `dpl_GXnJo6ySp8cVGo5Yd98zCZ2pPvDu`, état READY, protégé par Vercel Authentication. URL : https://nation-arena-git-feature-visual-overhaul-ozaances-projects.vercel.app
+  - Vérifié sur un match complet : ballon visible, score et chrono qui avancent, buts et ralenti, aucune erreur JS.
+  - Joueurs procéduraux, car `private-assets/*` renvoie 404 sur la preview.
+- **Production :** inchangée (seul déploiement de production : `main` `e9ba454`).
+- **Non fait :** fusion, déploiement en production, 03D (en attente d'instructions).
 
 # Mission 03C — WORLD CUP ARENA : stade procédural livré, en attente de validation artistique et technique
 
