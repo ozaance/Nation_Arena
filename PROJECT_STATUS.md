@@ -1,3 +1,20 @@
+# Mission 03C-BIS — WORLD CUP ARENA PREMIUM : finalisation validée par l'utilisateur (2026-12-14)
+
+Dernière mise à jour : 2026-12-14 (Claude Code). Détails : `docs/03C-BIS/RAPPORT.md`. Commit de finalisation local sur `feature/visual-overhaul`.
+
+- **Rendu validé :** supporters humanoïdes, gradins avec allées, toit et projecteurs ; pelouse tondue, filets lisibles ; trophée original ; vrais drapeaux SVG (Wikimedia, domaine public) ; caméra dynamique ; interface allégée ; kits domicile/extérieur avec choix automatique par contraste.
+- **Finalisation :** matériau allégé des héros en qualités basse et moyenne (visuellement quasi identique), calcul d'appui au sol optimisé, aucune recompilation en plein match.
+- **Performances** (420 s, plusieurs matchs, Intel HD 6000) :
+  - basse : 56 FPS, pire fenêtre de 10 s à 44 FPS (avant : 51,5 / 29,7) ;
+  - moyenne : 52 FPS, pire fenêtre à 34 FPS (avant : 47,9 / 25,9) ;
+  - gels isolés résiduels liés au pilote.
+- **Maillots :** 28 confrontations vérifiées en test et en jeu.
+- **Correctif :** le ballon n'était plus affiché depuis l'aperçu 03C-BIS (ligne neutralisée par un commentaire). Corrigé avant commit, vidéo refaite.
+- **Livrables privés :** captures et vidéo de 30 s à 1080×1920 dans `private-assets/captures-03cbis/final/`.
+- **Contrôles :** `npm test` 38 réussis, 1 ignoré ; build OK ; rien de privé dans `dist/`.
+- **Git :** commit local. Push suspendu : chaque push sur `feature/visual-overhaul` déclenche automatiquement un déploiement Preview Vercel (projet `nation-arena` lié au dépôt GitHub). Le push attend l'accord explicite de l'utilisateur.
+- **Non fait :** push, fusion, déploiement manuel, 03D.
+
 # Mission 03C — WORLD CUP ARENA : stade procédural livré, en attente de validation artistique et technique
 
 Dernière mise à jour : 2026-12-14 (Claude Code). Détails, mesures et limites : `docs/03C/RAPPORT.md`.

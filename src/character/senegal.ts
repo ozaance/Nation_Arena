@@ -99,8 +99,15 @@ function numberTexture(text: string, colour: string) {
 const lin = (hex: string) => new THREE.Color(hex); // THREE.Color stores linear values (ColorManagement)
 const linRef = (srgb: [number, number, number]) => new THREE.Color().setRGB(srgb[0], srgb[1], srgb[2], THREE.SRGBColorSpace);
 
+/** 03C-bis (perf) : en qualités basse et moyenne, matériau Lambert (sans réflexions PBR ni normal map, faces avant seules).
+ *  Même recoloration maillot / peau / numéro ; seul le léger reflet spéculaire disparaît. */
+let liteMaterials = false;
+export function setSenegalLite(v: boolean) { liteMaterials = v; }
+
 function makeMaterial(base: THREE.MeshStandardMaterial, asset: SenegalAsset, look: Look) {
-  const m = base.clone();
+  const m: THREE.MeshStandardMaterial | THREE.MeshLambertMaterial = liteMaterials
+    ? new THREE.MeshLambertMaterial({ map: base.map, color: base.color, emissive: base.emissive, emissiveMap: base.emissiveMap, emissiveIntensity: base.emissiveIntensity, side: THREE.FrontSide })
+    : base.clone();
   m.name = 'NA_Senegal_Custom';
   const { meta } = asset;
   const kit = look.kit;
@@ -152,7 +159,7 @@ float naLum(vec3 c){ return dot(c, vec3(.2126,.7152,.0722)); }`)
   diffuseColor.rgb = c;
 }`);
   };
-  m.customProgramCacheKey = () => 'na-senegal-custom-v2';
+  m.customProgramCacheKey = () => 'na-senegal-custom-v2' + (liteMaterials ? '-lite' : '');
   return m;
 }
 
@@ -163,7 +170,7 @@ const BONES = ['Hips', 'Spine02', 'Spine01', 'Spine', 'neck', 'Head', 'LeftShoul
 type BoneName = typeof BONES[number];
 type Pose = Partial<Record<BoneName, [number, number, number]>>; // rotations espace modèle (rad) X, Y, Z
 
-const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _m = new THREE.Matrix4();
 const s = Math.sin, c = Math.cos, PI = Math.PI;
 const ease = (k: number) => k * k * (3 - 2 * k);
 const seg = (t: number, a: number, b: number) => ease(THREE.MathUtils.clamp((t - a) / (b - a), 0, 1));
@@ -347,10 +354,12 @@ export class SenegalCharacter {
   }
 
   private lowest() {
+    // 03C-bis (perf) : une seule mise à jour de la hiérarchie, puis lecture directe des matrices
+    // (getWorldPosition recalculait toute la chaîne parente pour chaque articulation de contact).
     this.model.updateMatrixWorld(true);
-    const inv = this.group.matrixWorld.clone().invert();
+    _m.copy(this.group.matrixWorld).invert();
     let min = Infinity;
-    for (const [b, r] of this.contacts) { const y = b.getWorldPosition(_v).applyMatrix4(inv).y - r; if (y < min) min = y; }
+    for (const [b, r] of this.contacts) { const y = _v.setFromMatrixPosition(b.matrixWorld).applyMatrix4(_m).y - r; if (y < min) min = y; }
     return min;
   }
 

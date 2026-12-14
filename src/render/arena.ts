@@ -5,12 +5,13 @@ import { F } from '../engine/sim';
 import { nationById, type Nation } from '../engine/nations';
 import type { Game } from '../game/game';
 import { Stadium } from './stadium';
-import { loadSenegal, SenegalCharacter, KIT_PRESETS, SKIN_PRESETS, type SenegalAsset, type KitColours } from '../character/senegal';
+import { chooseKits, deltaE, type Kit, type MatchKits } from './kits';
+import { loadSenegal, setSenegalLite, SenegalCharacter, SKIN_PRESETS, type SenegalAsset, type KitColours } from '../character/senegal';
 import type { Motion } from '../character/model';
 
 export type Quality = 'low' | 'medium' | 'high';
 /** Caméra de match 9:16 (03C) : derrière l'action, regard vers la tribune d'honneur (+x) et le trophée. */
-const CAM = { fov: 55, back: 17, h: 11, side: 2.4, latK: 0.75, ahead: 9, lookY: 1.5, fovGoal: 44, backGoal: 10.5, hGoal: 9.5, aheadGoal: 3.5 };
+const CAM = { lead: 0.35, latFollow: 0.55, latMax: 5, speed: 2.4, fov: 50, back: 13.5, h: 9.2, side: 1.6, latK: 0.8, ahead: 7.5, lookY: 2.4, fovGoal: 44, backGoal: 10.5, hGoal: 9.5, aheadGoal: 3.5 };
 { const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('cam'); if (q) for (const kv of q.split(',')) { const [k, v] = kv.split(':'); if (k in CAM) (CAM as Record<string, number>)[k] = Number(v); } }
 /** Plans fixes pour captures et futurs plans cinématiques (?shot=…) : position, cible, fov. */
 const SHOTS: Record<string, number[]> = {
@@ -36,6 +37,8 @@ export class Arena {
   private camPos = new THREE.Vector3(-30, 30, 0); private camLook = new THREE.Vector3();
   private rigs: PlayerRig[] = []; private ball!: THREE.Mesh; private ballShadow!: THREE.Mesh; private ownerRing!: THREE.Mesh;
   stadium!: Stadium; private heroAsset: SenegalAsset | null = null;
+  /** Tenues retenues pour le match en cours (domicile/extérieur au meilleur contraste). */
+  kits: MatchKits | null = null;
   private confetti!: THREE.InstancedMesh; private conf: Float32Array = new Float32Array(0); private confOn = 0;
   private trophy!: THREE.Group; private sun!: THREE.DirectionalLight;
   private hist: Snap[] = []; private replay: Snap[] | null = null; private replayT = 0; private goalAt = -1;
@@ -54,7 +57,7 @@ export class Arena {
     const i = this.renderer.info, c = this.renderer.domElement;
     return { width: c.width, height: c.height, pixelRatio: +this.renderer.getPixelRatio().toFixed(2), renderScale: this.renderScale, shadows: this.shadowsActive,
       calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures, heroes: this.rigs.filter((r) => r.hero).length,
-      crowd: this.stadium.stats.crowd, phase: this.game.phase };
+      crowd: this.stadium.stats.crowd, phase: this.game.phase, programs: this.renderer.info.programs?.length ?? 0, simPhase: this.game.match?.phase ?? '', replay: this.replaying };
   }
 
   constructor(private host: HTMLElement, private game: Game, public quality: Quality) {
@@ -86,8 +89,16 @@ export class Arena {
     this.renderer.setPixelRatio(this.basePixelRatio);
     this.renderer.shadowMap.enabled = q === 'high'; this.sun.castShadow = q === 'high';
     this.stadium.setQuality(q);
+    this.setHeroLite(q !== 'high'); // visuellement quasi identique à distance de match
     for (const rig of this.rigs) rig.details.visible = q !== 'low';
     this.resize();
+  }
+  /** 03C-bis (perf) : matériau allégé des héros (le matériau PBR complet est le principal coût GPU sur Intel HD 6000). */
+  private heroLite = false;
+  private setHeroLite(v: boolean) {
+    if (v === this.heroLite) return;
+    this.heroLite = v; setSenegalLite(v);
+    if (this.rigs.some((r) => r.hero)) this.teamsKey = ''; // reconstruit les héros au prochain frame
   }
   resize() {
     const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return;
@@ -114,10 +125,10 @@ export class Arena {
       c.fillStyle = '#f7f7f2'; c.fillRect(0, 0, 256, 128);
       for (let i = 0; i < 10; i++) { c.fillStyle = i % 2 ? '#111' : '#d4af37'; c.beginPath(); const x = (i * 51) % 256, y = 20 + (i % 3) * 44; c.moveTo(x, y - 14); c.lineTo(x + 14, y); c.lineTo(x, y + 14); c.lineTo(x - 14, y); c.fill(); }
     });
-    this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4 })); this.ball.castShadow = true; this.scene.add(this.ball);
-    const blob = canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+    this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, emissive: '#ffffff', emissiveIntensity: 0.18 })); this.ball.scale.setScalar(1.3); this.ball.castShadow = true; this.scene.add(this.ball); // 03C-bis : ballon plus lisible (rendu seul)
+    const blob = canvasTex(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.7)'); g.addColorStop(0.55, 'rgba(0,0,0,.32)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
     this.blobMat = new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false });
-    this.ballShadow = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), this.blobMat); this.ballShadow.rotation.x = -Math.PI / 2; this.scene.add(this.ballShadow);
+    this.ballShadow = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), this.blobMat); this.ballShadow.rotation.x = -Math.PI / 2; this.scene.add(this.ballShadow);
     this.ownerRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 32), new THREE.MeshBasicMaterial({ color: '#f5c84c', transparent: true, opacity: 0.85, depthWrite: false }));
     this.ownerRing.rotation.x = -Math.PI / 2; this.ownerRing.position.y = 0.02; this.scene.add(this.ownerRing);
   }
@@ -153,7 +164,7 @@ export class Arena {
     // Personnages originaux fabriqués en géométrie légère : aucune dépendance à un modèle tiers.
     const seed = i * 7 + nation.code.charCodeAt(1);
     const skin = SKINS[seed % SKINS.length], hair = HAIRS[(i * 3 + nation.code.charCodeAt(2)) % HAIRS.length];
-    const primary = gk ? (kit[0] === '#f7d117' ? '#ff6a1a' : '#c6ff2a') : kit[0];
+    const primary = kit[0];
     const jersey = this.mat(primary, 0.53), trim = this.mat(gk ? '#111' : kit[1], 0.55);
     const shorts = this.mat(gk ? '#141921' : kit[2], 0.72), skinMat = this.mat(skin, 0.76);
     const black = this.mat('#10151d', 0.5), white = this.mat('#fff4e8', 0.38);
@@ -244,14 +255,15 @@ export class Arena {
   }
 
   /** Joueur basé sur le personnage Sénégal privé (03B-bis) avec la tenue de sa nation. */
-  private buildHero(gk: boolean, i: number, role: number, nation: Nation): PlayerRig {
-    const [j, t, sh] = nation.kit;
-    const base: KitColours = KIT_PRESETS[nation.id]?.kit ?? { jersey: j, trim: t, shorts: sh, socks: j, number: '#ffffff' };
-    const kit: KitColours = gk ? { jersey: j === '#f7d117' ? '#ff6a1a' : '#c6ff2a', trim: '#111111', shorts: '#141921', socks: '#141921', number: '#ffffff' } : base;
+  private buildHero(k: Kit, i: number, role: number, nation: Nation): PlayerRig {
+    // Numéro (imprimé sur le short) : liseré s'il contraste, sinon blanc ou bleu nuit.
+    const num = deltaE(k.trim, k.shorts) > 45 ? k.trim : deltaE('#ffffff', k.shorts) > deltaE('#0d1b4f', k.shorts) ? '#ffffff' : '#0d1b4f';
+    const kit: KitColours = { jersey: k.jersey, trim: k.trim, shorts: k.shorts, socks: k.socks, number: num, stripes: k.stripes };
     const skins = ['orig', 'brown', 'medium', 'deep', 'light'];
     const skin = SKIN_PRESETS[skins[(i * 3 + nation.code.charCodeAt(1)) % skins.length]].colour;
     const hero = new SenegalCharacter(this.heroAsset!, { kit, number: String([1, 4, 8, 10, 9][role] ?? role + 2), skin });
     hero.group.scale.setScalar(HERO_SCALE);
+    hero.group.traverse((o) => { o.castShadow = true; }); // ombres portées réelles en qualité haute
     const g = new THREE.Group(); g.add(hero.group);
     const tag = document.createElement('div'); tag.className = 'tag';
     const label = new CSS2DObject(tag); label.position.y = 2.5; g.add(label);
@@ -270,9 +282,11 @@ export class Arena {
     this.rigs = []; if (!m || !teams) { this.stadium.setNeutral(); return; }
     const nat = teams.map(nationById);
     this.stadium.setTeams(nat[0], nat[1]);
+    const mk = (this.kits = chooseKits(teams[0], teams[1]));
     for (const p of m.p) {
-      const r = this.heroAsset ? this.buildHero(p.role === 0, p.i, p.role, nat[p.team]) : this.buildPlayer(nat[p.team].kit, p.role === 0, p.i, nat[p.team]);
-      r.tag.innerHTML = `<span class="sw" style="background:${nat[p.team].kit[0]}"></span>${escapeHtml(p.name)}`;
+      const k = p.role === 0 ? mk.keeper[p.team] : mk.outfield[p.team];
+      const r = this.heroAsset ? this.buildHero(k, p.i, p.role, nat[p.team]) : this.buildPlayer([k.jersey, k.trim, k.shorts], p.role === 0, p.i, nat[p.team]);
+      r.tag.innerHTML = `<span class="sw" style="background:${mk.outfield[p.team].jersey}"></span>${escapeHtml(p.name)}`;
       r.tag.classList.toggle('human', !p.bot); this.rigs.push(r);
     }
   }
@@ -309,7 +323,7 @@ export class Arena {
     this.stadium.setCeremony(g.phase === 'ceremony'); this.stadium.update(this.t, this.excitement);
     this.animateConfetti(dt); this.cameraUpdate(dt, s);
     this.excitement = Math.max(0.15, this.excitement - dt * 0.12);
-    this.renderer.render(this.scene, this.camera); this.labels.render(this.scene, this.camera);
+    this.renderer.render(this.scene, this.camera); this.declutterLabels(dt); this.labels.render(this.scene, this.camera);
     this.governPerformance();
   }
 
@@ -336,7 +350,7 @@ export class Arena {
       this.adaptiveStep++;
     } else if (this.adaptiveStep < 9) {
       // Dernier palier : foule et faisceaux allégés (réglages « basse » du stade).
-      this.stadium.setQuality('low'); this.adaptiveStep = 9;
+      this.stadium.setQuality('low'); this.adaptiveStep = 9; // pas de changement de matériau en plein match (recompilation ≈ 3 s)
     }
   }
 
@@ -360,7 +374,7 @@ export class Arena {
       if (dive) { r.body.rotation.z = THREE.MathUtils.lerp(r.body.rotation.z, -dive * 1.25, 1); r.body.position.y += 0.35; r.armL.rotation.z = -2.8; r.armR.rotation.z = 2.8; }
     });
     const [bx, by, bz, spin] = s.b;
-    this.ball.position.set(bx, by + 0.09, bz); this.ball.rotation.x += spin * dt * 3; this.ball.rotation.z += spin * dt * 1.3;
+    this.ball.position.set(bx, by + 0.15, bz); this.ball.rotation.x += spin * dt * 3; this.ball.rotation.z += spin * dt * 1.3;
     this.ballShadow.position.set(bx, 0.016, bz); this.ballShadow.scale.setScalar(1 + by * 0.3);
     this.ownerRing.visible = s.owner >= 0 && this.ball.visible;
     if (s.owner >= 0) { const o = s.owner * NF; this.ownerRing.position.set(s.p[o], 0.02, s.p[o + 1]); }
@@ -410,12 +424,24 @@ export class Arena {
       if (m.phase === 'goal' && m.lastGoal) {
         const scorer = Math.max(0, m.lastGoal.pid); bx = s.p[scorer * NF]; bz = s.p[scorer * NF + 1];
       }
-      const focus = THREE.MathUtils.clamp(bx, -F.hl + 5.5, F.hl - 6.5);
-      const lateral = THREE.MathUtils.clamp(bz * 0.36, -3.2, 3.2);
-      const close = m.phase === 'goal';
-      fov = close ? CAM.fovGoal : CAM.fov;
-      P.set(focus - (close ? CAM.backGoal : CAM.back), close ? CAM.hGoal : CAM.h, lateral * CAM.latK + CAM.side);
+      // 03C-bis : caméra dynamique intermédiaire — anticipation (vitesse du ballon lissée), cadrage selon
+      // l'étalement des joueurs proches de l'action, ressort amorti pour des transitions douces.
+      const vdt = Math.max(dt, 1 / 120);
+      if (this.camBall) { this.camVel.x = THREE.MathUtils.lerp(this.camVel.x, (bx - this.camBall.x) / vdt, 1 - Math.exp(-4 * dt)); this.camVel.y = THREE.MathUtils.lerp(this.camVel.y, (bz - this.camBall.y) / vdt, 1 - Math.exp(-4 * dt)); }
+      (this.camBall ??= new THREE.Vector2()).set(bx, bz);
+      if (this.camVel.length() > 40) this.camVel.set(0, 0); // téléportation (remise en jeu, ralenti)
+      const ax = bx + THREE.MathUtils.clamp(this.camVel.x * CAM.lead, -5, 5), az = bz + THREE.MathUtils.clamp(this.camVel.y * CAM.lead, -3, 3);
+      let spread = 0;
+      for (let i = 0; i < s.p.length / NF; i++) { const dx = s.p[i * NF] - ax, dz = s.p[i * NF + 1] - az; const d = Math.hypot(dx, dz); if (d < 11) spread = Math.max(spread, Math.abs(dz) * 0.9, Math.abs(dx) * 0.45); }
+      const wide = THREE.MathUtils.clamp((spread - 3) / 6, 0, 1);
+      this.camWide = THREE.MathUtils.lerp(this.camWide, wide, 1 - Math.exp(-1.2 * dt));
+      const focus = THREE.MathUtils.clamp(ax, -F.hl + 5, F.hl - 6.5);
+      const lateral = THREE.MathUtils.clamp(az * CAM.latFollow, -CAM.latMax, CAM.latMax);
+      const close = m.phase === 'goal', w = close ? 0 : this.camWide;
+      fov = close ? CAM.fovGoal : CAM.fov + w * 4;
+      P.set(focus - (close ? CAM.backGoal : CAM.back + w * 2.5), close ? CAM.hGoal : CAM.h + w * 2, lateral * CAM.latK + CAM.side);
       L.set(focus + (close ? CAM.aheadGoal : CAM.ahead), CAM.lookY, lateral);
+      speed = CAM.speed;
     }
     const shot = SHOTS[SHOT];
     if (shot && g.phase !== 'ceremony') { mode = 'shot:' + SHOT; fov = shot[6]; P.set(shot[0], shot[1], shot[2]); L.set(shot[3], shot[4], shot[5]); }
@@ -429,7 +455,39 @@ export class Arena {
     }
   }
 
-  private camMode = '';
+  /** 03C-bis : évite la superposition des étiquettes — les plus lointaines montent au-dessus des plus proches.
+   *  Décalage appliqué en coordonnées monde (aucune écriture de style DOM, donc aucun recalcul de mise en page). */
+  private declutterLabels(dt: number) {
+    const H = this.renderer.domElement.clientHeight, W = this.renderer.domElement.clientWidth; if (!H) return;
+    const v = this.tmpV, items = this.lblItems; items.length = 0;
+    const pxToWorld = (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)) / H;
+    for (const r of this.rigs) {
+      if (!r.g.visible) continue;
+      const base = r.hero ? 2.5 : 2.62;
+      v.set(r.g.position.x, base, r.g.position.z).project(this.camera);
+      const el = r.tag; if (el.dataset.n !== el.textContent) { el.dataset.w = String(el.offsetWidth || 60); el.dataset.h = String(el.offsetHeight || 18); el.dataset.n = el.textContent ?? ''; }
+      const dist = this.camera.position.distanceTo(r.g.position);
+      items.push({ r, x: (v.x * 0.5 + 0.5) * W, y: (-v.y * 0.5 + 0.5) * H, w: +el.dataset.w!, h: +el.dataset.h!, z: v.z, k: pxToWorld * dist, base });
+    }
+    items.sort((a, b) => a.z - b.z);
+    const placed = this.lblPlaced; placed.length = 0;
+    for (const it of items) {
+      let off = 0;
+      for (let guard = 0; guard < 6; guard++) {
+        const y = it.y - off; let hit = -1;
+        for (let q = 0; q < placed.length; q += 4) if (Math.abs(placed[q] - it.x) < (placed[q + 2] + it.w) / 2 + 2 && Math.abs(placed[q + 1] - y) < (placed[q + 3] + it.h) / 2 + 1) { hit = q; break; }
+        if (hit < 0) break; off = it.y - (placed[hit + 1] - (placed[hit + 3] + it.h) / 2 - 2);
+      }
+      placed.push(it.x, it.y - off, it.w, it.h);
+      const target = it.base + off * it.k, cur = it.r.label.position.y;
+      it.r.label.position.y = cur + (target - cur) * (1 - Math.exp(-10 * dt));
+    }
+  }
+  private tmpV = new THREE.Vector3();
+  private lblItems: { r: PlayerRig; x: number; y: number; w: number; h: number; z: number; k: number; base: number }[] = [];
+  private lblPlaced: number[] = [];
+
+  private camMode = ''; private camBall: THREE.Vector2 | null = null; private camVel = new THREE.Vector2(); private camWide = 0.5;
   dispose() { this.renderer.dispose(); this.renderer.domElement.remove(); this.labels.domElement.remove(); }
 }
 

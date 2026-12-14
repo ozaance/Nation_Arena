@@ -16,6 +16,11 @@ interface Hud {
   nations: Nation[]; audioLocked: boolean;
 }
 type Feed = { id: number; text: string; kind: string };
+/** Mode diffusion (OBS / TikTok LIVE Studio) : `?diffusion=1` masque le bouton d'activation du son. */
+const broadcast = typeof location !== 'undefined' && new URLSearchParams(location.search).has('diffusion');
+let audioClicked = false;
+let currentArena: { kits: { outfield: { jersey: string }[] } | null } | null = null;
+const arenaKits = () => currentArena?.kits?.outfield.map((k) => k.jersey);
 let fid = 0;
 
 export function Viewer() {
@@ -74,7 +79,7 @@ export function Viewer() {
     };
     raf = requestAnimationFrame(loop);
     const onResize = () => arena.resize(); window.addEventListener('resize', onResize);
-    const unlock = () => audio.start(); window.addEventListener('pointerdown', unlock);
+    const unlock = () => { audioClicked = true; audio.start(); }; window.addEventListener('pointerdown', unlock);
 
     const hudT = setInterval(() => {
       const m = game.match, t = game.tournament, counts: Record<string, number> = {};
@@ -83,7 +88,7 @@ export function Viewer() {
         phase: game.phase, left: game.cfg.regSeconds - game.phaseT, teams: game.teams ? [nationById(game.teams[0]), nationById(game.teams[1])] : undefined,
         score: m ? m.score : [0, 0], clock: m ? Math.min(m.time, MATCH_SECONDS) : 0, label: t?.current() ? t.label() : t?.champion ? 'Finale' : '', mphase: m?.phase,
         pens: m?.pen?.kicks, counts, rounds: t?.rounds ?? [], champion: t?.champion ? nationById(t.champion) : undefined, replay: arena.replaying, paused: game.paused,
-        scorers: game.board.topScorers(3), result: lastResult, nations: game.cfg.nations.map(nationById), audioLocked: audio.ctx?.state !== 'running',
+        scorers: game.board.topScorers(3), result: lastResult, nations: game.cfg.nations.map(nationById), audioLocked: !audioClicked && audio.ctx?.state !== 'running',
       });
     }, 100);
     const stT = setInterval(() => {
@@ -92,7 +97,7 @@ export function Viewer() {
       while (logs.length) { const l = logs.shift()!; send({ t: 'log', ...l }); }
     }, 500);
     if (params.get('reg')) game.cfg.regSeconds = +params.get('reg')!;
-    Object.assign(window, { naMetrics: () => arena.metrics() }); // diagnostic perf (lecture seule)
+    Object.assign(window, { naMetrics: () => arena.metrics() }); currentArena = arena; // diagnostic perf (lecture seule)
     if (params.get('autostart') !== '0') game.startTournament();
     for (let i = 0; i < +(params.get('sim') ?? 0) * 60; i++) game.update(1 / 60); // outil de debug : avance rapide
     return () => { cancelAnimationFrame(raf); clearInterval(hudT); clearInterval(stT); window.removeEventListener('resize', onResize); window.removeEventListener('pointerdown', unlock); arena.dispose(); };
@@ -112,7 +117,7 @@ export function Viewer() {
                 <div className="team"><Flag n={h.teams[0]} /><span>{h.teams[0].code}</span></div>
                 <div className="score"><b>{h.score[0]}</b><div className="clock">{h.mphase === 'penalties' ? 'T.A.B.' : fmtClock(h.clock)}<small>{h.label}</small></div><b>{h.score[1]}</b></div>
                 <div className="team r"><span>{h.teams[1].code}</span><Flag n={h.teams[1]} /></div>
-                <div className="bar" style={{ background: `linear-gradient(90deg, ${h.teams[0].kit[0]} 0 50%, ${h.teams[1].kit[0]} 50%)` }} />
+                <div className="bar" style={{ background: `linear-gradient(90deg, ${arenaKits()?.[0] ?? h.teams[0].kit[0]} 0 50%, ${arenaKits()?.[1] ?? h.teams[1].kit[0]} 50%)` }} />
               </div>
             )}
             {h.pens && h.mphase === 'penalties' && (
@@ -145,7 +150,7 @@ export function Viewer() {
             )}
             <div className="feed">{feed.map((f) => <div key={f.id} className={`fi ${f.kind}`}>{f.text}</div>)}</div>
             {line && <div className="subtitle" key={line}>{line}</div>}
-            {h.audioLocked && <div className="unlock">Cliquer pour activer le son</div>}
+            {h.audioLocked && !broadcast && <div className="unlock">Cliquer pour activer le son</div>}
           </div>
         )}
       </div>
