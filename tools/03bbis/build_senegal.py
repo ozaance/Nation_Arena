@@ -18,6 +18,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+from garments import build_masks, zone_maps
+
 ROOT = Path('private-assets')
 SRC = ROOT / 'senegal-original.glb'
 SRC_SHA = '9e7eefcca18cf50fc8a02b78e77cb707880a5ce8a1dc54cac0b7e03ee197790c'
@@ -240,7 +242,7 @@ def build(variant: str, base_size: int, normal_size: int, base_img, normal_img):
         'changes': 'Back badge + mirrored short number removed (colour and normal); number is a runtime decal; '
                    'MR texture -> constants; textures resized; static clip and tangents removed. '
                    'Geometry, UVs, skin weights and skeleton unchanged.',
-        'rights': 'PRIVATE — commercial/redistribution rights not yet confirmed (Higgsfield/Meshy). Do not publish.',
+        'rights': 'PRIVATE — commercial use confirmed by owner (Higgsfield subscription); not published yet. See docs/03B-BIS/RAPPORT.md.',
     }
     return write_glb(ROOT / f'senegal-{variant}.glb', g, views)
 
@@ -254,10 +256,16 @@ def main():
     normal = imgs[g['textures'][g['materials'][0]['normalTexture']['index']]['source']].convert('RGB')
     base_fixed = fix_basecolor(base)
     normal_fixed = fix_normal(normal)
+    # Zones vestimentaires (squelette -> UV) : maillot / liseré / short / chaussettes + ombrage neutre + peau.
+    small = base_fixed.resize((1024, 1024), Image.Resampling.LANCZOS)
+    garments, shading, small_fixed, streak = build_masks(small, zone_maps(g, blob, 1024))
+    (ROOT / 'senegal-garments.png').write_bytes(png(garments, 1024))
+    (ROOT / 'senegal-shading.png').write_bytes(png(shading, 1024))
+    # Traînée verte de l'avant-bras : patch calculé en 1024, recollé dans l'atlas 2048.
+    patch_mask = streak.filter(ImageFilter.MaxFilter(3)).resize(base_fixed.size, Image.Resampling.BILINEAR).filter(ImageFilter.GaussianBlur(1.5))
+    base_fixed = Image.composite(small_fixed.resize(base_fixed.size, Image.Resampling.BICUBIC), base_fixed, patch_mask)
     base_numbered = draw_number(base_fixed, '10')  # report preview only: the GLB carries no number
-    # Personalisation inputs: kit/skin mask + reference colours + number placement (runtime decal).
-    mask, refs = kit_mask(base_fixed.resize((1024, 1024), Image.Resampling.LANCZOS))
-    (ROOT / 'senegal-kitmask.png').write_bytes(png(mask, 1024))
+    _, refs = kit_mask(small)  # couleur de référence de la peau (carnations)
     meta = {'refs': refs, 'numberRects': [[645 / 2048, 820 / 2048, 150 / 2048, 145 / 2048, 6], [752 / 2048, 1926 / 2048, 96 / 2048, 90 / 2048, 0]],
             'numberColour': '#f5d63a', 'sourceSha256': SRC_SHA}
     (ROOT / 'senegal-meta.json').write_text(json.dumps(meta, indent=1))

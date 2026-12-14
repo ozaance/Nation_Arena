@@ -178,6 +178,62 @@ Coiffures : impossible sans découpe du maillage.
 - **Meshy** : son régime gratuit (CC BY) ne s'applique pas à une génération payée en crédits Higgsfield. Aucune des deux plateformes ne précise ce cas explicitement.
 - **Conclusion :** exploitation commerciale et redistribution compatibles avec les textes lus, sous réserve de la confirmation déclarée par l'utilisateur et d'une preuve conservée. Ceci n'est pas un avis juridique.
 
+## 8. Finalisation ciblée (2026-12-14, après validation technique)
+
+**1. Motif sénégalais neutralisé et zones vestimentaires** (`tools/03bbis/garments.py`). Chaque triangle est rattaché à l'os qui domine ses sommets, puis tracé dans l'atlas UV. Répartition :
+- torse et épaules → maillot ;
+- bras → manche, avec poignets en liseré ;
+- cuisses → short ;
+- tibias → chaussettes ;
+- cou et bas de tête → col ;
+- pieds → chaussures d'origine.
+
+Seuils réglés à l'œil : `HEM_Y = 0,68`, `THIGH_HEM_Y = 0,70` et `COLLAR_Y = 1,10`. Le pan du maillot qui recouvre les cuisses compte comme maillot.
+
+Dans le torse, tout texel de couleur kit (y compris les fins contours bruns ou sombres de l'ancienne écharpe) devient « maillot ». L'ombrage du tissu est normalisé par classe de couleur, puis lissé (médiane 7 et flou 1,6). L'écharpe et l'étoile disparaissent en couleur. Il reste seulement le léger relief de l'étoile, venu de la carte de normales.
+
+Sorties :
+- `senegal-garments.png` : R maillot, G liseré, B short, A chaussettes ;
+- `senegal-shading.png` : R ombrage ÷ 2, A peau ;
+- `senegal-kitmask.png` est désormais obsolète et n'est plus chargé.
+
+**2. Traînée verte de l'avant-bras :** les texels de couleur kit de la zone avant-bras/main sont repeints avec la peau voisine (moyenne locale), directement dans l'atlas des deux GLB, et comptent comme peau pour les carnations.
+
+**3. Couleurs indépendantes :** `KitColours = { jersey, trim, shorts, socks, number, stripes? }`. Le shader v2 combine les quatre zones avec l'ombrage. Les rayures verticales optionnelles (Argentine) sont calculées dans l'espace du modèle au repos (`vNaBind`) : elles ignorent les îlots UV.
+
+**4. Tenues des huit nations du tournoi :** elles reprennent `DEFAULT_NATIONS` et les couleurs `kit` de `src/engine/nations.ts`, lu seulement, sans modification.
+- Règle générale : maillot = `kit[0]`, liseré = `kit[1]`, short = `kit[2]`, chaussettes = maillot.
+- Exceptions : chaussettes rouges pour la France, blanches pour le Brésil, rayures blanches pour l'Argentine.
+- Le numéro prend la couleur du liseré si le contraste avec le short est suffisant, sinon le blanc ou le bleu nuit.
+- Le preset `orig` conserve la texture Meshy d'origine comme référence.
+
+**Planche comparative**, privée : `private-assets/captures-03bbis/nations/planche-8-nations.png`, en face et dos. Un gros plan France et les vues individuelles sont dans le même dossier.
+
+**Animations :**
+- La glissade est masquée et bloquée pour le personnage Sénégal. Elle reste visible pour le Footballer CC BY, et son remplacement est prévu dans une future mission dédiée aux animations.
+- La note du panneau indique « geste PROVISOIRE (procédural), non définitif » pour chaque geste.
+- Aucune animation n'est présentée comme définitive.
+
+**Performances après le nouveau shader** (même protocole, 10 joueurs en course) :
+
+| Qualité | FPS moyen | p95 | Appels de dessin |
+| --- | ---: | ---: | ---: |
+| Haute | 59,9 | 17,7 ms | 18 |
+| Basse | 59,9 | 18,4 ms | 18 |
+| Adaptative | 60,2 | 18,1 ms | 18 |
+
+**Défauts acceptés temporairement**, documentés sans y consacrer plus de temps :
+- bosse dorsale de l'ancien écusson : correction Blender ;
+- doigts non articulés ;
+- coiffure non interchangeable ;
+- chaussures d'origine jaune/rouge, non personnalisées.
+
+Résidus mineurs visibles en gros plan :
+- reste orange au bord gauche de l'ancien écusson, de dos ;
+- découpe anguleuse du liseré au col arrière ;
+- fin trait de liseré au bas du maillot sur certains angles ;
+- relief léger de l'étoile.
+
 ## Reprise par Codex
 
 1. Lire ce rapport et `PROJECT_STATUS.md`. Lancer `npm run dev` dans le worktree, puis ouvrir `/character.html`.

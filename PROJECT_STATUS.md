@@ -1,58 +1,60 @@
-# Mission 03B-bis — Personnage Sénégal (Higgsfield + Meshy 7) : audit final, en attente de validation
+# Mission 03B-bis — Personnage Sénégal (Higgsfield + Meshy 7) : finalisation ciblée, en attente de validation finale
 
-Dernière mise à jour : 2026-12-14 (Claude Code, reprise après l'arrêt de Codex). Rapport complet : `docs/03B-BIS/RAPPORT.md`, avec l'audit final au §7.
+Dernière mise à jour : 2026-12-14 (Claude Code, reprise après l'arrêt de Codex). Détails : `docs/03B-BIS/RAPPORT.md`, §7 pour l'audit et §8 pour la finalisation.
 
 ## Où en est-on
 
-- **Commits locaux, non poussés, sur `feature/visual-overhaul` :**
-  - `19f689c` : intégration ;
-  - `6faaa7d` : trophée et droits ;
-  - commit d'audit qui suit.
+- **Branche :** `feature/visual-overhaul`, poussée vers `origin` après contrôle de l'absence de fichiers privés et de secrets.
+- **Pas touché :** fusion avec `main`, production, `src/engine/` (seul `nations.ts` est lu par le laboratoire). Mission 03C non lancée.
+- **Modèle privé, non publié :** `private-assets/` est ignoré par Git. Il contient :
+  - l'original `senegal-original.glb` (SHA-256 `9e7eefcc…790c`, ne jamais le modifier) ;
+  - les GLB produits, les masques et les captures.
 
-  `origin/feature/visual-overhaul` est encore à `32a43dc`. Pas de fusion avec `main`, pas de production, `src/engine/` intact.
-- **Modèle privé :**
-  - `private-assets/`, ignoré par Git, contient l'original (`senegal-original.glb`, SHA-256 `9e7eefcc…790c`, à ne jamais modifier), les sorties du pipeline, les fichiers de Codex et les captures ;
-  - **non publié** : publication seulement sur demande explicite de l'utilisateur ;
-  - sur Vercel, le laboratoire affiche le Footballer CC BY en repli.
+  Sur Vercel, le laboratoire affiche le Footballer CC BY en repli.
 - **Droits :**
-  - provenance : maquette ChatGPT → GPT Image 2.6 → Meshy 7 sur Higgsfield, en crédits d'abonnement (offre affichée « standby ») ;
-  - usage commercial confirmé par l'utilisateur et cohérent avec les conditions Higgsfield §4.4 et OpenAI ;
-  - à faire : conserver une preuve écrite et prévoir une mention IA si elle est exigée.
+  - provenance : maquette ChatGPT → GPT Image 2.6 → Meshy 7 sur Higgsfield, en crédits d'abonnement ;
+  - usage commercial confirmé par l'utilisateur et cohérent avec Higgsfield §4.4 et la cession d'OpenAI ;
+  - à faire : conserver la preuve et prévoir une mention IA si elle est exigée.
 
-## Fichiers clés
+## Ce qui fonctionne (laboratoire `character.html`, `npm run dev`)
 
-- `tools/03bbis/build_senegal.py` : pipeline reproductible. Commande : `PYTHONPATH=private-assets/pylib python3 tools/03bbis/build_senegal.py`. Il produit :
-  - `senegal-hd.glb` (2,13 Mo) et `senegal-match.glb` (1,23 Mo), contre 9,61 Mo pour l'original ;
-  - `senegal-kitmask.png` ;
-  - `senegal-meta.json`.
-- `src/character/senegal.ts` contient :
-  - le chargement privé (fichier sondé avec une requête HEAD) ;
-  - le shader de personnalisation (kit, numéro sur 2 emplacements, carnation) ;
-  - les 11 gestes procéduraux en espace modèle, avec contact au sol cinématique ;
-  - le trophée brandi d'une main.
-- `src/character/main.ts` : sélecteur de personnage et panneau de personnalisation. Paramètres d'URL : `model=footballer`, `kit`, `num`, `skin`, `motion`, `freeze`, `dist`, `bench&q=low|high`, `shot=front|back|side|threequarter|ten`.
-- Aperçu local : `npm run dev` dans le worktree, puis `/character.html`. Le serveur de Codex tourne peut-être encore sur le port 5177.
+- **Personnage Sénégal :** 15 000 triangles, 24 os, 1 seul appel de dessin par joueur.
+  - GLB HD 2,13 Mo et match 1,23 Mo, contre 9,61 Mo pour l'original.
+  - Écusson et numéros d'origine retirés, traînée de l'avant-bras corrigée.
+- **Personnalisation :** maillot, liseré, short et chaussettes indépendants ; rayures en option ; numéro avant et arrière ; 4 carnations en plus de l'originale.
+  - Huit tenues de tournoi : France, Brésil, Argentine, Maroc, Sénégal, Espagne, Portugal, Algérie.
+  - Plus le preset `orig`, qui garde la texture d'origine.
+- **Gestes :** 10 gestes PROVISOIRES procéduraux. Ce sont l'attente, la marche, la course, le sprint, la passe, la frappe, la célébration, l'arrêt, le plongeon et le trophée brandi d'une main. La glissade est désactivée pour ce personnage.
+- **Performances :** 10 joueurs animés, Intel HD 6000, 1080×1920 : ≈ 60 FPS en haute, basse et adaptative, p95 de 17,7 à 18,4 ms. Laboratoire seul, sans le match complet ni OBS.
+- **Contrôles :** `npm test` donne 9 réussis et 1 ignoré (la campagne de 5 000 matchs, opt-in via `RUN_STABILITY=1`). `npm run build` réussit et aucun asset privé n'apparaît dans `dist/`.
 
-## Mesures et contrôles
+## Pipeline et fichiers clés
 
-- **10 nouveaux personnages animés** (Intel HD 6000, 1080×1920, Chrome accéléré) : ≈ 60 FPS en haute, basse et adaptative ; p95 17,7 ms ; 18 draw calls ; 150 296 triangles. Mesure faite dans le laboratoire seul, sans le match complet ni OBS.
-- **Tests et build :** `npm test` donne 9 réussis et 1 ignoré. Le test ignoré est la campagne de 5 000 matchs : `RUN_STABILITY=1 npm test`, volontairement désactivé, et `src/engine/` n'a pas été modifié. `npm run build` réussit (avertissement de chunk Three > 500 kB) et aucun asset privé n'apparaît dans `dist/`.
+- **Régénération :** `PYTHONPATH=private-assets/pylib:tools/03bbis python3 tools/03bbis/build_senegal.py`, environ 1 min. Pillow est installé localement dans `private-assets/pylib`. Le script produit :
+  - `senegal-hd.glb` et `senegal-match.glb` ;
+  - `senegal-garments.png` et `senegal-shading.png` ;
+  - `senegal-meta.json` ;
+  - `preview-corrections.png`.
+- `tools/03bbis/garments.py` : zones vestimentaires déduites du squelette, avec les seuils `HEM_Y`, `THIGH_HEM_Y` et `COLLAR_Y`.
+- `src/character/senegal.ts` : chargement privé, `KIT_PRESETS`, shader v2, gestes, contact au sol.
+- `src/character/main.ts` : panneau du laboratoire. Paramètres d'URL : `kit=<id|orig>`, `num`, `skin`, `motion`, `freeze`, `dist`, `bench&q=low|high`, `shot=…`, `model=footballer`.
+- **Captures privées :** `private-assets/captures-03bbis/`, dont `final/` pour l'audit et `nations/` pour la planche des 8 nations.
 
-## Statut des 11 gestes (tous procéduraux)
+## Limitations acceptées temporairement
 
-- **Exploitables en prévisualisation :** attente, marche, course, sprint.
-- **Provisoires corrects :** passe, frappe, célébration, arrêt, plongeon, trophée.
-- **À refaire :** glissade.
+- Bosse dorsale de l'ancien écusson : correction Blender.
+- Doigts non articulés.
+- Coiffure non interchangeable.
+- Chaussures d'origine non personnalisées.
+- Résidus mineurs : reste orange au bord de l'écusson, découpe du col arrière, fin trait de liseré au bas du maillot, relief de l'étoile.
 
-## Défauts connus et prochaines étapes (après validation, hors 03C)
+## Prochaines étapes (sur instruction uniquement)
 
-1. Aplanir dans Blender la bosse de l'ancien écusson, qui est modelée dans le maillage.
-2. Retirer la traînée verte de l'avant-bras (masque ou texture).
-3. Texture de maillot neutre, ou masque par zone : les autres nations gardent l'écharpe et l'étoile du Sénégal, le short a la couleur du maillot, les chaussures suivent le kit.
-4. Remplacer les gestes procéduraux par des clips animés, en priorité la glissade.
-5. Variantes de coiffure : découpe des cheveux en maillage séparé.
-6. Mesurer 60 s dans le match complet avec OBS avant toute intégration.
-7. Ne pas lancer 03C sans instruction. Ne pas publier le GLB sans accord explicite.
+1. Validation finale de l'utilisateur.
+2. Mission dédiée aux animations : clips animés, nouvelle glissade.
+3. Publication du GLB, seulement sur accord explicite.
+4. Intégration au match, avec une mesure de 60 s avec OBS.
+5. Mission 03C.
 
 ---
 

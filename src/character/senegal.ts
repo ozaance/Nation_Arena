@@ -14,20 +14,33 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Motion } from './model';
+import { DEFAULT_NATIONS, nationById } from '../engine/nations';
 
 export type Variant = 'hd' | 'match';
-export interface KitColours { primary: string; secondary: string; accent: string; number: string }
+/** Tenue : couleurs indépendantes maillot / liseré (col, poignets, bandes) / short / chaussettes, rayures verticales optionnelles. */
+export interface KitColours { jersey: string; trim: string; shorts: string; socks: string; number: string; stripes?: string }
 export interface Look { kit: KitColours | null; number: string; skin: string | null }
 
-/** Kits d'essai : primaire = vert de l'atlas (maillot + short + chaussettes), secondaire = jaune, accent = rouge. */
-export const KIT_PRESETS: Record<string, { label: string; kit: KitColours | null }> = {
-  sen: { label: '🇸🇳 Sénégal · texture d’origine', kit: null },
-  bra: { label: '🇧🇷 Brésil · jaune / vert', kit: { primary: '#f7d117', secondary: '#0f8a3c', accent: '#1d3fbb', number: '#0f8a3c' } },
-  fra: { label: '🇫🇷 France · bleu / blanc', kit: { primary: '#1d3fbb', secondary: '#ffffff', accent: '#e02b35', number: '#ffffff' } },
-  mar: { label: '🇲🇦 Maroc · rouge / vert', kit: { primary: '#c1272d', secondary: '#0f7a3c', accent: '#f2f2f2', number: '#f7d117' } },
-  arg: { label: '🇦🇷 Argentine · ciel / blanc', kit: { primary: '#7cc4f2', secondary: '#ffffff', accent: '#1b2a4a', number: '#1b2a4a' } },
-  civ: { label: '🇨🇮 Côte d’Ivoire · orange / vert', kit: { primary: '#f77f00', secondary: '#0f8a3c', accent: '#ffffff', number: '#0f8a3c' } },
+const luminance = (hex: string) => { const c = new THREE.Color(hex); return .2126 * c.r + .7152 * c.g + .0722 * c.b; };
+const contrast = (a: string, b: string) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+/** Couleur du numéro (imprimé sur le short) : le liseré s'il contraste assez, sinon blanc ou bleu nuit. */
+const numberColour = (shorts: string, trim: string) => contrast(trim, shorts) >= 2.2 ? trim : contrast('#ffffff', shorts) >= contrast('#0d1b4f', shorts) ? '#ffffff' : '#0d1b4f';
+
+/** Tenues des huit nations du tournoi, dérivées des couleurs déjà utilisées par le jeu (src/engine/nations.ts, lecture seule). */
+const kitFor = (id: string, over: Partial<KitColours> = {}): KitColours => {
+  const n = nationById(id);
+  const [jersey, trim, shorts] = n.kit;
+  return { jersey, trim, shorts, socks: jersey, number: numberColour(over.shorts ?? shorts, over.trim ?? trim), ...over };
 };
+export const KIT_PRESETS: Record<string, { label: string; kit: KitColours | null }> = {
+  orig: { label: '🇸🇳 Texture d’origine (référence Meshy)', kit: null },
+  ...Object.fromEntries(DEFAULT_NATIONS.map(id => {
+    const n = nationById(id);
+    const over: Partial<KitColours> = id === 'arg' ? { stripes: '#ffffff' } : id === 'fra' ? { socks: '#e02b35' } : id === 'bra' ? { socks: '#ffffff' } : {};
+    return [id, { label: `${n.flag} ${n.name}`, kit: kitFor(id, over) }];
+  })),
+};
+export const TOURNAMENT_IDS = [...DEFAULT_NATIONS];
 export const SKIN_PRESETS: Record<string, { label: string; colour: string | null }> = {
   orig: { label: 'Carnation d’origine', colour: null },
   light: { label: 'Claire', colour: '#cf9a76' },
@@ -36,10 +49,15 @@ export const SKIN_PRESETS: Record<string, { label: string; colour: string | null
   deep: { label: 'Foncée', colour: '#5a3421' },
 };
 
-interface Meta { refs: Record<'g' | 'y' | 'r' | 's', [number, number, number]>; numberRects: [number, number, number, number, number][]; numberColour: string }
-export interface SenegalAsset { scene: THREE.Group; mask: THREE.Texture; meta: Meta; bytes: number; variant: Variant }
+interface Meta { refs: Record<'s', [number, number, number]>; numberRects: [number, number, number, number, number][]; numberColour: string }
+export interface SenegalAsset { scene: THREE.Group; garments: THREE.Texture; shading: THREE.Texture; meta: Meta; bytes: number; variant: Variant }
 
 const cache = new Map<Variant, Promise<SenegalAsset | null>>();
+const dataTexture = async (url: string) => {
+  const t = await new THREE.TextureLoader().loadAsync(url);
+  t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true;
+  return t;
+};
 /** Charge le GLB privé ; renvoie null si le fichier n'est pas présent (build / Preview Vercel). */
 export function loadSenegal(variant: Variant): Promise<SenegalAsset | null> {
   let p = cache.get(variant);
@@ -48,13 +66,13 @@ export function loadSenegal(variant: Variant): Promise<SenegalAsset | null> {
       const url = `/private-assets/senegal-${variant}.glb`;
       const head = await fetch(url, { method: 'HEAD' }).catch(() => null);
       if (!head?.ok || !(head.headers.get('content-type') || '').includes('model')) return null;
-      const [gltf, mask, meta] = await Promise.all([
+      const [gltf, garments, shading, meta] = await Promise.all([
         new GLTFLoader().loadAsync(url),
-        new THREE.TextureLoader().loadAsync('/private-assets/senegal-kitmask.png'),
+        dataTexture('/private-assets/senegal-garments.png'),
+        dataTexture('/private-assets/senegal-shading.png'),
         fetch('/private-assets/senegal-meta.json').then(r => r.json() as Promise<Meta>),
       ]);
-      mask.flipY = false; mask.colorSpace = THREE.NoColorSpace; mask.generateMipmaps = true;
-      return { scene: gltf.scene, mask, meta, bytes: Number(head.headers.get('content-length') || 0), variant };
+      return { scene: gltf.scene, garments, shading, meta, bytes: Number(head.headers.get('content-length') || 0), variant };
     })();
     cache.set(variant, p);
   }
@@ -87,34 +105,41 @@ function makeMaterial(base: THREE.MeshStandardMaterial, asset: SenegalAsset, loo
   const { meta } = asset;
   const kit = look.kit;
   const uniforms = {
-    uMask: { value: asset.mask },
-    uKitOn: { value: kit ? 1 : 0 },
-    uSkinOn: { value: look.skin ? 1 : 0 },
-    uP: { value: lin(kit?.primary ?? '#000') }, uS: { value: lin(kit?.secondary ?? '#000') }, uA: { value: lin(kit?.accent ?? '#000') },
-    uSkin: { value: lin(look.skin ?? '#000') },
-    uRefP: { value: linRef(meta.refs.g) }, uRefS: { value: linRef(meta.refs.y) }, uRefA: { value: linRef(meta.refs.r) }, uRefSkin: { value: linRef(meta.refs.s) },
+    uGarments: { value: asset.garments }, uShading: { value: asset.shading },
+    uKitOn: { value: kit ? 1 : 0 }, uSkinOn: { value: look.skin ? 1 : 0 }, uStripesOn: { value: kit?.stripes ? 1 : 0 },
+    uJersey: { value: lin(kit?.jersey ?? '#000') }, uTrim: { value: lin(kit?.trim ?? '#000') },
+    uShorts: { value: lin(kit?.shorts ?? '#000') }, uSocks: { value: lin(kit?.socks ?? '#000') }, uStripes: { value: lin(kit?.stripes ?? '#000') },
+    uSkin: { value: lin(look.skin ?? '#000') }, uRefSkin: { value: linRef(meta.refs.s) },
     uNum: { value: numberTexture(look.number, kit?.number ?? meta.numberColour) },
     uNumRect: { value: meta.numberRects.map(r => new THREE.Vector4(r[0], r[1], r[2], r[3])) },
     uNumAngle: { value: meta.numberRects.map(r => THREE.MathUtils.degToRad(r[4])) },
   };
   m.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vNaBind;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvNaBind = position;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform sampler2D uMask, uNum; uniform float uKitOn, uSkinOn, uNumAngle[2];
-uniform vec3 uP, uS, uA, uSkin, uRefP, uRefS, uRefA, uRefSkin; uniform vec4 uNumRect[2];
-float naLum(vec3 c){ return dot(c, vec3(.2126,.7152,.0722)); }
-vec3 naTint(vec3 texel, vec3 ref, vec3 target){ return target * clamp(naLum(texel) / max(naLum(ref), 1e-3), 0., 1.6); }`)
+varying vec3 vNaBind;
+uniform sampler2D uGarments, uShading, uNum; uniform float uKitOn, uSkinOn, uStripesOn, uNumAngle[2];
+uniform vec3 uJersey, uTrim, uShorts, uSocks, uStripes, uSkin, uRefSkin; uniform vec4 uNumRect[2];
+float naLum(vec3 c){ return dot(c, vec3(.2126,.7152,.0722)); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
 {
-  vec4 k = texture2D(uMask, vMapUv);
+  vec4 w = texture2D(uGarments, vMapUv);
+  vec4 sh = texture2D(uShading, vMapUv);
   vec3 c = diffuseColor.rgb;
-  if (uKitOn > .5) {
-    c = mix(c, naTint(diffuseColor.rgb, uRefP, uP), k.r);
-    c = mix(c, naTint(diffuseColor.rgb, uRefS, uS), k.g);
-    c = mix(c, naTint(diffuseColor.rgb, uRefA, uA), k.b);
+  float kitW = clamp(w.r + w.g + w.b + w.a, 0., 1.);
+  if (uKitOn > .5 && kitW > .001) {
+    vec3 jersey = uJersey;
+    // Rayures verticales (espace du modèle au repos : elles suivent le corps et ignorent les îlots UV).
+    if (uStripesOn > .5) jersey = mix(uJersey, uStripes, step(.5, fract(vNaBind.x / .16 + .25)));
+    vec3 cloth = (jersey * w.r + uTrim * w.g + uShorts * w.b + uSocks * w.a) / max(kitW, 1e-3);
+    float shade = pow(clamp(sh.r * 2., 0., 1.6), 2.2);   // ombrage du tissu normalisé, en linéaire
+    c = mix(c, cloth * shade, kitW);
   }
-  if (uSkinOn > .5) c = mix(c, naTint(diffuseColor.rgb, uRefSkin, uSkin), k.a);
+  if (uSkinOn > .5) c = mix(c, uSkin * clamp(naLum(diffuseColor.rgb) / max(naLum(uRefSkin), 1e-3), 0., 1.6), sh.a);
   for (int i = 0; i < 2; i++) {
     vec2 q = (vMapUv - uNumRect[i].xy) / uNumRect[i].zw - .5;
     float cs = cos(uNumAngle[i]), sn = sin(uNumAngle[i]);
@@ -127,7 +152,7 @@ vec3 naTint(vec3 texel, vec3 ref, vec3 target){ return target * clamp(naLum(texe
   diffuseColor.rgb = c;
 }`);
   };
-  m.customProgramCacheKey = () => 'na-senegal-custom-v1';
+  m.customProgramCacheKey = () => 'na-senegal-custom-v2';
   return m;
 }
 
