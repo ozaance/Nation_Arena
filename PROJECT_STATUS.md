@@ -2,7 +2,7 @@
 
 Dernière mise à jour : 2026-12-14. Reprise par Claude Code après l'arrêt de Codex. Rapport complet : `docs/03B-BIS/RAPPORT.md`.
 
-- **Modèle privé :** `private-assets/` est ignoré par Git. Pas de commit, de push ni de déploiement du GLB tant que les droits Higgsfield/Meshy ne sont pas confirmés. Vercel affiche le Footballer CC BY en repli.
+- **Modèle privé :** `private-assets/` est ignoré par Git. L'usage commercial est confirmé par l'utilisateur (provenance OpenAI → GPT Image 2.6 → Meshy 7 sur Higgsfield, crédits d'abonnement, voir rapport §5). Le GLB n'est publié que sur demande explicite ; Vercel affiche le Footballer CC BY en repli.
 - **Corrections :**
   - écusson du dos et « 01 » inversé supprimés en couleur **et** en normales ;
   - numéros avant et arrière convertis en décalques ;
@@ -10,14 +10,15 @@ Dernière mise à jour : 2026-12-14. Reprise par Claude Code après l'arrêt de 
 - **Laboratoire :** `character.html` charge le Sénégal par défaut en local.
   - 11 gestes procéduraux sur le squelette Meshy (24 os), avec contact au sol cinématique ;
   - personnalisation du kit (6 presets), du numéro et de la carnation (4 + l'originale) ;
-  - pas de variante de coiffure : découpe Blender nécessaire.
+  - pas de variante de coiffure : découpe Blender nécessaire ;
+  - trophée brandi d'une main sur le côté (plus posé sur la tête).
 - **Performances :** Intel HD 6000, 10 joueurs à 1080×1920 : ~60 FPS en haute, basse et adaptative, p95 17,7 ms, 18 draw calls. Le footballer fait 49,5 FPS et 128 draw calls en haute. Mesure limitée au laboratoire, sans OBS.
 - **Contrôles :** `npm test` 9 réussis + 1 ignoré, `npm run build` réussi, aucun asset privé dans `dist/`. `src/engine/` non modifié.
 - **Restant :**
   - relief de l'écusson dans le maillage (Blender) ;
   - masque par zone (short ou chaussures distincts) ;
   - clips d'animation finaux ;
-  - confirmation des droits (offre Higgsfield utilisée) ;
+  - conservation d'une preuve écrite des droits ;
   - validation artistique.
   
   Pas d'intégration au match ni de mission 03C.

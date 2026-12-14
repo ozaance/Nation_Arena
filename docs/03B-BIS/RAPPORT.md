@@ -55,6 +55,7 @@ Ces textures sont partagées entre les instances.
 
 **Animations (`src/character/senegal.ts`) :** 11 gestes procéduraux écrits pour le squelette Meshy.
 - Les rotations sont exprimées dans l'espace du modèle, puis converties dans le repère de repos de chaque os. Elles ne dépendent donc pas des axes locaux de l'export.
+- Trophée : la coupe est brandie d'une main sur le côté, posée au-dessus du poing droit, et ne repose plus sur la tête.
 - Le **contact au sol est cinématique** : l'articulation la plus basse, épaisseur de chair comprise, est recalée sur le sol. Plus de flottement ni d'enfoncement.
 - La coupe est placée entre les mains pour le geste du trophée.
 
@@ -88,35 +89,30 @@ Le nouveau personnage tient 60 FPS dans tous les modes, parce qu'il n'utilise qu
 - `npm run build` : réussi, avec l'avertissement habituel de chunk Three supérieur à 500 kB ;
 - `dist/` ne contient aucun fichier de `private-assets/`.
 
-## 5. Licences : droits NON confirmés, modèle maintenu privé
+## 5. Licences et provenance
 
-Lecture des conditions officielles le 2026-12-14.
+Chaîne de provenance, déclarée par l'utilisateur le 2026-12-14 :
 
-**Higgsfield** ([conditions](https://higgsfield.ai/terms), mises à jour le 23/10/2026) :
-- §4.4 : la société « does not claim ownership of any of your Inputs or Outputs, nor does it restrict your commercial use of Outputs ». Higgsfield conserve une licence d'exploitation et d'entraînement sur les sorties.
-- §5.5 : obligation de signaler le caractère généré par IA là où la loi l'exige, et de ne pas retirer les signaux de provenance.
-- §13.2 : les vérifications de droits sont à la charge de l'utilisateur.
-- §8 : les règles d'usage des fournisseurs tiers de modèles s'appliquent, sans préciser si leurs règles de propriété s'appliquent aussi.
+1. **Maquette `personnage_03.png`** (design system NATIONS ARENA), générée avec ChatGPT/OpenAI. Les métadonnées C2PA du fichier l'indiquent. Les [conditions OpenAI](https://openai.com/policies/terms-of-use) attribuent les sorties à l'utilisateur (« you own the Output ») : à revérifier lors d'un audit final.
+2. **Pose A** produite avec GPT Image 2.6 sur Higgsfield (1 crédit).
+3. **Modèle 3D** produit avec Meshy 7 sur Higgsfield (44 crédits), avec des crédits d'abonnement. Le compte affiche l'offre « standby ». **L'utilisateur indique avoir la confirmation que l'usage commercial est autorisé.**
 
-**Meshy** ([conditions](https://www.meshy.ai/terms-of-use), mises à jour le 04/12/2026 ; [tarifs](https://www.meshy.ai/pricing)) :
-- offre gratuite : Meshy est propriétaire des sorties, mises à disposition sous CC BY 4.0 avec crédit obligatoire ;
-- offres payantes (Pro et au-delà) : l'utilisateur en est propriétaire (« Private & Customer owned ») ;
-- l'offre gratuite ne permet pas de télécharger les modèles Meshy 7 texturés ;
-- ne pas retirer les marqueurs ou métadonnées IA (§2.4) ;
-- aucune garantie d'unicité (§7.2).
+Conditions officielles lues le 2026-12-14 :
+- **Higgsfield** ([conditions](https://higgsfield.ai/terms), mises à jour le 23/10/2026) :
+  - §4.4 : la société « does not claim ownership of any of your Inputs or Outputs, nor does it restrict your commercial use of Outputs » ; les droits survivent à la résiliation et peuvent être cédés ou sous-licenciés ;
+  - Higgsfield conserve une licence d'exploitation et d'entraînement sur les sorties ;
+  - §5.5 : obligation de signaler le caractère généré par IA là où la loi l'exige, et de ne pas retirer les signaux de provenance ;
+  - §13.2 : les vérifications de droits sont à la charge de l'utilisateur.
+- **Meshy** ([conditions](https://www.meshy.ai/terms-of-use), mises à jour le 04/12/2026) :
+  - le régime CC BY 4.0 de l'offre gratuite Meshy ne concerne pas ce modèle, qui a été produit avec des crédits Higgsfield payants (l'offre gratuite Meshy ne permet d'ailleurs pas d'exporter du Meshy 7 texturé) ;
+  - Meshy ne garantit pas l'unicité des modèles (§7.2).
 
-**Point non résolu :** aucun des deux textes ne dit lequel s'applique à un modèle Meshy 7 généré *via* Higgsfield.
+**Statut :** usage commercial **confirmé par l'utilisateur** et cohérent avec les conditions Higgsfield lues. Précautions recommandées :
+- conserver une preuve écrite de la confirmation et de l'abonnement actif au 14/12/2026 ;
+- garder le hash source (`sourceSha256` est inscrit dans chaque GLB produit) ;
+- prévoir une mention « personnage créé avec assistance IA » si la loi ou la plateforme l'exige.
 
-**À confirmer par l'utilisateur avant toute publication :**
-1. l'offre Higgsfield utilisée lors de la génération ;
-2. si possible, une confirmation écrite de Higgsfield sur les droits des sorties 3D Meshy ;
-3. la propriété de l'image source utilisée.
-
-En attendant :
-- pas de commit, de push ni de déploiement du GLB ;
-- crédit « généré avec Higgsfield / Meshy » et mention IA à prévoir.
-
-Ceci n'est pas un avis juridique.
+**Le modèle reste dans `private-assets/` jusqu'à une demande explicite de publication** (copie dans `public/`, commit et push). Ceci n'est pas un avis juridique.
 
 ## 6. Limites et suite recommandée
 

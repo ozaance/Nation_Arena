@@ -223,7 +223,8 @@ function pose(motion: Motion, t: number, out: Root): Pose {
     }
     case 'trophy': {
       const b = Math.abs(s(t * 3));
-      arms(-2.3, -2.3); add('LeftArm', -.3); add('RightArm', -.3); add('LeftForeArm', 0, 0, -.35); add('RightForeArm', 0, 0, .35);
+      // Coupe brandie d'une main sur le côté (dégagée de la tête volumineuse), poing gauche levé.
+      arms(-1.95, -1.15); add('LeftForeArm', -.5, 0, -.3); add('RightForeArm', 0, 0, -.25); add('RightArm', -.15);
       add('Head', -.25); add('Spine', -.06);
       out.y = .03 * b; out.cup = true; break;
     }
@@ -309,11 +310,13 @@ export class SenegalCharacter {
     this.model.position.y = this.restGround - this.lowest() + this.out.y;
     this.cup.visible = this.out.cup;
     if (this.out.cup) {
-      const l = this.bones.get('LeftHand'), rr = this.bones.get('RightHand');
-      if (l && rr) {
+      const fore = this.bones.get('RightForeArm'), hand = this.bones.get('RightHand');
+      if (fore && hand) {
         this.group.updateMatrixWorld(true);
-        const a = l.getWorldPosition(new THREE.Vector3()), b = rr.getWorldPosition(new THREE.Vector3());
-        this.cup.position.copy(this.group.worldToLocal(a.add(b).multiplyScalar(.5))).add(new THREE.Vector3(0, -.02, .02));
+        const h = hand.getWorldPosition(new THREE.Vector3()), f = fore.getWorldPosition(new THREE.Vector3());
+        // Base de la coupe posée au-dessus du poing : poignet + 8 cm dans l'axe de l'avant-bras + 2 cm.
+        h.addScaledVector(h.clone().sub(f).normalize(), .08).y += .02;
+        this.cup.position.copy(this.group.worldToLocal(h));
       }
     }
   }
