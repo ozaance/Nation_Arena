@@ -1,3 +1,18 @@
+# Mission 03C — WORLD CUP ARENA : stade procédural livré, en attente de validation artistique et technique
+
+Dernière mise à jour : 2026-12-14 (Claude Code). Détails, mesures et limites : `docs/03C/RAPPORT.md`.
+
+- **Stade :** `src/render/stadium.ts`, 100 % procédural, sans asset tiers. Il comprend :
+  - une cuvette à deux anneaux avec bandeau LED, 6 400 supporters instanciés aux couleurs des deux nations ;
+  - des tifos des deux nations et un trophée monumental dans la tribune d'honneur ;
+  - des panneaux LED NATIONS ARENA, des projecteurs et faisceaux bleu/violet/or ;
+  - une pelouse vert lumineux et des filets texturés.
+- **Intégration :** `src/render/arena.ts` utilise ce stade. La caméra de match 9:16 a été revue pour montrer le trophée et la tribune sous le score. Plans fixes `?shot=general|stands|pitch|goal`, caméra réglable `?cam=…`, mesures `naMetrics()`.
+- **Joueurs :** personnage Sénégal privé en local, quand `private-assets/` est présent, avec tenues nationales. Sinon, sur Vercel ou avec `?chars=proc`, joueurs procéduraux.
+- **Performances (build, Intel HD 6000, 1080×1920, 60 s de match) :** basse 57 FPS (p95 17,7 ms) ; moyenne adaptative 49 FPS (p95 33,7 ms) ; haute native environ 33 FPS mais irrégulière. OBS non testé (non installé) ; le protocole est dans le rapport.
+- **Contrôles :** `npm test` donne 9 réussis et 1 ignoré ; `npm run build` réussit ; aucun asset privé dans `dist/`. `src/engine/` non modifié.
+- **Non fait volontairement :** fusion, production, publication du GLB, mission 03D.
+
 # Mission 03B-bis — Personnage Sénégal (Higgsfield + Meshy 7) : finalisation ciblée, en attente de validation finale
 
 Dernière mise à jour : 2026-12-14 (Claude Code, reprise après l'arrêt de Codex). Détails : `docs/03B-BIS/RAPPORT.md`, §7 pour l'audit et §8 pour la finalisation.

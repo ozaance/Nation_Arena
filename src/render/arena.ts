@@ -4,8 +4,20 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { F } from '../engine/sim';
 import { nationById, type Nation } from '../engine/nations';
 import type { Game } from '../game/game';
+import { Stadium } from './stadium';
+import { loadSenegal, SenegalCharacter, KIT_PRESETS, SKIN_PRESETS, type SenegalAsset, type KitColours } from '../character/senegal';
+import type { Motion } from '../character/model';
 
 export type Quality = 'low' | 'medium' | 'high';
+/** Caméra de match 9:16 (03C) : derrière l'action, regard vers la tribune d'honneur (+x) et le trophée. */
+const CAM = { fov: 55, back: 17, h: 11, side: 2.4, latK: 0.75, ahead: 9, lookY: 1.5, fovGoal: 44, backGoal: 10.5, hGoal: 9.5, aheadGoal: 3.5 };
+{ const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('cam'); if (q) for (const kv of q.split(',')) { const [k, v] = kv.split(':'); if (k in CAM) (CAM as Record<string, number>)[k] = Number(v); } }
+/** Plans fixes pour captures et futurs plans cinématiques (?shot=…) : position, cible, fov. */
+const SHOTS: Record<string, number[]> = {
+  general: [-38, 26, 0, 6, 2, 0, 58], stands: [-4, 5, -5, 30, 6.5, 0, 52], pitch: [-12.5, 1.5, -5.5, -17, 0.2, -10.5, 50], goal: [9, 3.2, 6, 17, 1.2, 0, 48],
+};
+const SHOT = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('shot') ?? '';
+const HERO_SCALE = 1.25; // personnage 1,70 m → gabarit des joueurs procéduraux
 const NF = 9; // x z dir run speed celebrate sad dive kickT
 interface Snap { p: Float32Array; b: [number, number, number, number]; owner: number }
 const SKINS = ['#f1c7a5', '#d9a47c', '#b07a52', '#8a5a3a', '#5e3b26', '#e8b890'];
@@ -16,15 +28,15 @@ function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => 
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
-interface PlayerRig { g: THREE.Group; body: THREE.Group; head: THREE.Group; legL: THREE.Group; legR: THREE.Group; armL: THREE.Group; armR: THREE.Group; mouth: THREE.Mesh; details: THREE.Group; label: CSS2DObject; tag: HTMLDivElement }
+interface PlayerRig { g: THREE.Group; body: THREE.Group; head: THREE.Group; legL: THREE.Group; legR: THREE.Group; armL: THREE.Group; armR: THREE.Group; mouth: THREE.Mesh; details: THREE.Group; label: CSS2DObject; tag: HTMLDivElement; hero?: SenegalCharacter; motion?: Motion }
 
 export class Arena {
   renderer: THREE.WebGLRenderer; labels = new CSS2DRenderer(); scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(58, 9 / 16, 0.1, 400);
   private camPos = new THREE.Vector3(-30, 30, 0); private camLook = new THREE.Vector3();
   private rigs: PlayerRig[] = []; private ball!: THREE.Mesh; private ballShadow!: THREE.Mesh; private ownerRing!: THREE.Mesh;
-  private crowd!: THREE.InstancedMesh; private crowdBase!: Float32Array; private crowdPhase!: Float32Array; private crowdN = 0;
-  private boardTex!: THREE.Texture; private confetti!: THREE.InstancedMesh; private conf: Float32Array = new Float32Array(0); private confOn = 0;
+  stadium!: Stadium; private heroAsset: SenegalAsset | null = null;
+  private confetti!: THREE.InstancedMesh; private conf: Float32Array = new Float32Array(0); private confOn = 0;
   private trophy!: THREE.Group; private sun!: THREE.DirectionalLight;
   private hist: Snap[] = []; private replay: Snap[] | null = null; private replayT = 0; private goalAt = -1;
   private teamsKey = ''; private t = 0; excitement = 0.2; replaying = false;
@@ -37,6 +49,13 @@ export class Arena {
   get shadowsActive() { return this.renderer.shadowMap.enabled; }
   get drawCalls() { return this.renderer.info.render.calls; }
   get triangles() { return this.renderer.info.render.triangles; }
+  /** Mesures de diagnostic (03C) : résolution interne, appels, triangles, mémoire GPU suivie par three.js. */
+  metrics() {
+    const i = this.renderer.info, c = this.renderer.domElement;
+    return { width: c.width, height: c.height, pixelRatio: +this.renderer.getPixelRatio().toFixed(2), renderScale: this.renderScale, shadows: this.shadowsActive,
+      calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures, heroes: this.rigs.filter((r) => r.hero).length,
+      crowd: this.stadium.stats.crowd, phase: this.game.phase };
+  }
 
   constructor(private host: HTMLElement, private game: Game, public quality: Quality) {
     this.renderer = new THREE.WebGLRenderer({ antialias: quality !== 'low', powerPreference: 'high-performance', preserveDrawingBuffer: false });
@@ -47,8 +66,11 @@ export class Arena {
     const pm = new THREE.PMREMGenerator(this.renderer); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.35;
     this.scene.background = canvasTex(4, 256, (c) => { const g = c.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#020308'); g.addColorStop(0.6, '#0b1224'); g.addColorStop(1, '#1a1a28'); c.fillStyle = g; c.fillRect(0, 0, 4, 256); });
-    this.scene.fog = new THREE.Fog('#0a0e1a', 60, 140);
-    this.buildLights(); this.buildPitch(); this.buildGoals(); this.buildStands(); this.buildArchitecture(); this.buildBall(); this.buildConfetti(); this.buildTrophy();
+    this.scene.fog = new THREE.Fog('#1b1240', 95, 230);
+    this.buildLights(); this.stadium = new Stadium(quality); this.scene.add(this.stadium.group);
+    this.buildBall(); this.buildConfetti(); this.buildTrophy();
+    // Personnage Sénégal privé (essais locaux uniquement) : absent du build, repli automatique sur les joueurs procéduraux.
+    if (new URLSearchParams(location.search).get('chars') !== 'proc') loadSenegal('match').then((a) => { if (a) { this.heroAsset = a; this.teamsKey = ''; } }).catch(() => undefined);
     this.setQuality(quality); this.resize();
     game.bus.on('goal', () => { this.goalAt = this.t; this.excitement = 1; this.burst(260, game.match!.ball.x, 3, game.match!.ball.z); });
     game.bus.on('save', () => (this.excitement = Math.max(this.excitement, 0.7)));
@@ -63,7 +85,7 @@ export class Arena {
     this.renderScale = 1; this.adaptiveStep = 0; this.perfStart = 0; this.perfFrames = 0;
     this.renderer.setPixelRatio(this.basePixelRatio);
     this.renderer.shadowMap.enabled = q === 'high'; this.sun.castShadow = q === 'high';
-    this.crowd.count = Math.floor(this.crowdN * (q === 'low' ? 0.4 : q === 'medium' ? 0.75 : 1));
+    this.stadium.setQuality(q);
     for (const rig of this.rigs) rig.details.visible = q !== 'low';
     this.resize();
   }
@@ -80,149 +102,11 @@ export class Arena {
 
   // ---------- construction du stade ----------
   private buildLights() {
-    this.scene.add(new THREE.HemisphereLight('#a8b8ff', '#20301a', 0.7));
+    this.scene.add(new THREE.HemisphereLight('#c4c8ff', '#2a3a1a', 0.95));
     const s = (this.sun = new THREE.DirectionalLight('#fff4e0', 2.4)); s.position.set(-12, 34, 14);
     s.shadow.mapSize.set(1024, 1024); Object.assign(s.shadow.camera, { left: -24, right: 24, top: 18, bottom: -18, near: 1, far: 80 }); s.shadow.bias = -0.0005;
     this.scene.add(s);
-    const fill = new THREE.DirectionalLight('#9fc0ff', 0.8); fill.position.set(15, 20, -12); this.scene.add(fill);
-    const glow = canvasTex(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,240,1)'); g.addColorStop(0.25, 'rgba(255,240,200,.5)'); g.addColorStop(1, 'rgba(255,240,200,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
-    for (const [x, z] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
-      const tower = new THREE.Group(); tower.position.set(x * (F.hl + 12), 0, z * (F.hw + 12));
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 26, 8), this.mat('#2a2d35', 0.5, 0.6)); pole.position.y = 13; tower.add(pole);
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(4, 2.4, 0.4), this.mat('#ffffff', 0.3, 0, '#fff8e8')); panel.position.y = 26.5; panel.lookAt(-x * 30, 0, -z * 30); tower.add(panel);
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); sp.scale.set(16, 16, 1); sp.position.y = 26.5; tower.add(sp);
-      this.scene.add(tower);
-    }
-  }
-
-  private buildPitch() {
-    const W = F.hl * 2 + 8, H = F.hw * 2 + 8, S = this.quality === 'low' ? 24 : 40;
-    const tex = canvasTex(W * S, H * S, (c) => {
-      const X = (x: number) => (x + W / 2) * S, Z = (z: number) => (z + H / 2) * S;
-      c.fillStyle = '#123d32'; c.fillRect(0, 0, W * S, H * S);
-      for (let i = 0; i < 14; i++) { c.fillStyle = i % 2 ? '#17553b' : '#1c6442'; c.fillRect(X(-F.hl + (i * 2 * F.hl) / 14), Z(-F.hw), (2 * F.hl / 14) * S + 1, 2 * F.hw * S); }
-      for (let i = 0; i < 9000; i++) { c.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,255,200'},${Math.random() * 0.06})`; c.fillRect(Math.random() * W * S, Math.random() * H * S, 2, 2 + Math.random() * 3); }
-      c.strokeStyle = 'rgba(246,250,238,.96)'; c.lineWidth = 0.12 * S;
-      c.strokeRect(X(-F.hl), Z(-F.hw), 2 * F.hl * S, 2 * F.hw * S);
-      c.beginPath(); c.moveTo(X(0), Z(-F.hw)); c.lineTo(X(0), Z(F.hw)); c.stroke();
-      c.beginPath(); c.arc(X(0), Z(0), 3 * S, 0, 7); c.stroke();
-      for (const s of [-1, 1]) {
-        const gx = s * F.hl;
-        c.strokeRect(Math.min(X(gx), X(gx - s * F.boxD)), Z(-F.boxHW), F.boxD * S, 2 * F.boxHW * S);
-        c.strokeRect(Math.min(X(gx), X(gx - s * 2)), Z(-F.ghw - 1), 2 * S, (2 * F.ghw + 2) * S);
-        c.beginPath(); c.arc(X(gx - s * F.spot), Z(0), 0.15 * S, 0, 7); c.fillStyle = '#fff'; c.fill();
-        c.beginPath(); c.arc(X(gx - s * F.boxD), Z(0), 2 * S, s > 0 ? Math.PI / 2 : -Math.PI / 2, s > 0 ? Math.PI * 1.5 : Math.PI / 2); c.stroke();
-      }
-      c.beginPath(); c.arc(X(0), Z(0), 0.15 * S, 0, 7); c.fill();
-      c.globalAlpha = 0.12; c.fillStyle = '#e9bb59'; c.font = `900 ${2.2 * S}px Oswald, Impact, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.save(); c.translate(X(0), Z(0)); c.rotate(Math.PI / 2); c.fillText('NATIONS ARENA', 0, 0); c.restore(); c.globalAlpha = 1;
-    });
-    const pitch = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.91 }));
-    pitch.rotation.x = -Math.PI / 2; pitch.receiveShadow = true; this.scene.add(pitch);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), this.mat('#0b0d10', 0.9)); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; this.scene.add(ground);
-    // panneaux LED animés
-    this.boardTex = canvasTex(1024, 64, (c) => {
-      c.fillStyle = '#050505'; c.fillRect(0, 0, 1024, 64); c.font = '700 40px Oswald, Impact, sans-serif'; c.textBaseline = 'middle';
-      for (let i = 0; i < 2; i++) { c.fillStyle = '#d4af37'; c.fillText('NATIONS ARENA', 20 + i * 512, 34); c.fillStyle = '#ffffff'; c.fillText('CHOOSE. PLAY. CONQUER.', 270 + i * 512, 34); }
-    });
-    this.boardTex.wrapS = THREE.RepeatWrapping;
-    const bm = new THREE.MeshStandardMaterial({ map: this.boardTex, emissiveMap: this.boardTex, emissive: '#ffffff', emissiveIntensity: 0.9, roughness: 0.4 });
-    const add = (w: number, x: number, z: number, ry: number) => { const t = this.boardTex.clone(); t.repeat.set(w / 12, 1); t.needsUpdate = true; const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.7, 0.12), bm.clone()); (m.material as THREE.MeshStandardMaterial).map = t; (m.material as THREE.MeshStandardMaterial).emissiveMap = t; m.position.set(x, 0.35, z); m.rotation.y = ry; this.scene.add(m); boards.push(t); };
-    const boards: THREE.Texture[] = []; this.boardsTex = boards;
-    add(2 * F.hl + 2, 0, -F.hw - 1, 0); add(2 * F.hl + 2, 0, F.hw + 1, Math.PI);
-    for (const s of [-1, 1]) { add(F.hw - F.ghw - 1, s * (F.hl + 1.6), -(F.hw + F.ghw + 1) / 2, s * Math.PI / 2); add(F.hw - F.ghw - 1, s * (F.hl + 1.6), (F.hw + F.ghw + 1) / 2, s * Math.PI / 2); }
-  }
-  private boardsTex: THREE.Texture[] = [];
-
-  private buildGoals() {
-    const post = this.mat('#ffffff', 0.25, 0.3); const netM = new THREE.MeshBasicMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: 0.35 });
-    for (const s of [-1, 1]) {
-      const g = new THREE.Group(); g.position.x = s * F.hl;
-      const cyl = (len: number) => new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, len, 10), post);
-      for (const z of [-F.ghw, F.ghw]) { const p = cyl(F.gh); p.position.set(0, F.gh / 2, z); p.castShadow = true; g.add(p); }
-      const bar = cyl(2 * F.ghw); bar.rotation.x = Math.PI / 2; bar.position.y = F.gh; g.add(bar);
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(2 * F.ghw, F.gh, 16, 8), netM); back.position.set(s * 1.2, F.gh / 2, 0); back.rotation.y = Math.PI / 2; g.add(back);
-      const top = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2 * F.ghw, 6, 16), netM); top.rotation.x = Math.PI / 2; top.position.set(s * 0.6, F.gh, 0); g.add(top);
-      for (const z of [-F.ghw, F.ghw]) { const side = new THREE.Mesh(new THREE.PlaneGeometry(1.2, F.gh, 6, 8), netM); side.position.set(s * 0.6, F.gh / 2, z); g.add(side); }
-      this.scene.add(g);
-    }
-  }
-
-  private buildStands() {
-    const concrete = this.mat('#1c1f27', 0.85), roof = this.mat('#0e1016', 0.6, 0.4), strip = this.mat('#ffffff', 0.3, 0, '#d4af37');
-    const seats: number[] = [];
-    const ROWS = 11;
-    const side = (len: number, cx: number, cz: number, ry: number) => {
-      const g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = ry;
-      for (let r = 0; r < ROWS; r++) {
-        const step = new THREE.Mesh(new THREE.BoxGeometry(len, 0.5 + r * 0.55, 0.9), concrete); step.position.set(0, (0.5 + r * 0.55) / 2, r * 0.9); g.add(step);
-        for (let x = -len / 2 + 0.4; x < len / 2 - 0.3; x += 0.6) { const v = new THREE.Vector3(x + (Math.random() - 0.5) * 0.12, 0.5 + r * 0.55 + 0.3, r * 0.9 - 0.1).applyEuler(g.rotation).add(g.position); seats.push(v.x, v.y, v.z, ry); }
-      }
-      const rf = new THREE.Mesh(new THREE.BoxGeometry(len + 2, 0.5, ROWS * 0.9 + 3), roof); rf.position.set(0, 0.5 + ROWS * 0.55 + 4, ROWS * 0.45); g.add(rf);
-      const ls = new THREE.Mesh(new THREE.BoxGeometry(len + 2, 0.12, 0.2), strip); ls.position.set(0, 0.5 + ROWS * 0.55 + 3.7, -1); g.add(ls);
-      this.scene.add(g);
-    };
-    side(2 * F.hl + 6, 0, -(F.hw + 2.6), Math.PI); side(2 * F.hl + 6, 0, F.hw + 2.6, 0);
-    side(2 * F.hw + 6, -(F.hl + 3.2), 0, -Math.PI / 2); side(2 * F.hw + 6, F.hl + 3.2, 0, Math.PI / 2);
-    this.crowdN = seats.length / 4;
-    const geo = new THREE.CapsuleGeometry(0.17, 0.32, 2, 6);
-    this.crowd = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.8 }), this.crowdN);
-    this.crowdBase = new Float32Array(seats); this.crowdPhase = new Float32Array(this.crowdN).map(() => Math.random() * 10);
-    for (let i = 0; i < this.crowdN; i++) { this.dummy.position.set(seats[i * 4], seats[i * 4 + 1], seats[i * 4 + 2]); this.dummy.updateMatrix(); this.crowd.setMatrixAt(i, this.dummy.matrix); this.crowd.setColorAt(i, new THREE.Color('#888')); }
-    this.scene.add(this.crowd); this.paintCrowd(['#555', '#777']);
-  }
-  private buildArchitecture() {
-    // Habillage de stade original, géométrie partagée et éclairage émissif sans lumières coûteuses.
-    const steel = this.mat('#101923', 0.48, 0.58);
-    const dark = this.mat('#070d16', 0.58, 0.25);
-    const gold = this.mat('#e6bb62', 0.35, 0.28, '#99742b');
-    const ice = this.mat('#d5f7f5', 0.4, 0.1, '#3c9b9d');
-    const beam = (w: number, h: number, d: number, x: number, y: number, z: number, material: THREE.Material) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-      mesh.position.set(x, y, z); this.scene.add(mesh); return mesh;
-    };
-    const long = 2 * F.hl + 8, short = 2 * F.hw + 10;
-    for (const side of [-1, 1]) {
-      const z = side * (F.hw + 11.6), x = side * (F.hl + 12.2);
-      beam(long, 0.65, 1.25, 0, 11.7, z, steel);
-      beam(long, 0.10, 0.22, 0, 11.23, z - side * 0.65, gold);
-      beam(long, 0.07, 0.14, 0, 11.05, z - side * 0.71, ice);
-      beam(1.25, 0.65, short, x, 11.7, 0, steel);
-      beam(0.20, 0.1, short, x - side * 0.68, 11.23, 0, gold);
-      for (let j = -3; j <= 3; j++) {
-        beam(0.17, 7.6, 0.22, j * 6.1, 7.7, z - side * 0.1, steel);
-      }
-      for (let j = -2; j <= 2; j++) beam(0.24, 7.6, 0.18, x, 7.7, j * 5, steel);
-      // Bande de séparation lumineuse au-dessus des panneaux de bord de terrain.
-      beam(2 * F.hl + 2, 0.085, 0.12, 0, 0.83, side * (F.hw + 1), gold);
-      beam(long, 0.8, 0.12, 0, 6.6, z - side * 1.0, dark);
-      beam(long, 0.06, 0.18, 0, 7.06, z - side * 1.1, ice);
-    }
-    const screenTex = canvasTex(512, 256, (c) => {
-      c.fillStyle = '#07121b'; c.fillRect(0, 0, 512, 256);
-      c.strokeStyle = '#e9bb59'; c.lineWidth = 9; c.strokeRect(12, 12, 488, 232);
-      c.fillStyle = '#e9bb59'; c.font = '900 55px Oswald, Impact, sans-serif'; c.textAlign = 'center';
-      c.fillText('NATIONS', 256, 111); c.fillStyle = '#f4f6ed'; c.fillText('ARENA', 256, 172);
-      c.fillStyle = '#83bdbc'; c.font = '700 19px Oswald, Impact, sans-serif';
-      c.fillText('CHOOSE  •  PLAY  •  CONQUER', 256, 215);
-    });
-    const screenMat = new THREE.MeshBasicMaterial({ map: screenTex, side: THREE.DoubleSide });
-    for (const side of [-1, 1]) {
-      beam(0.38, 6.2, 11.2, side * (F.hl + 12.1), 9.5, 0, steel);
-      const screen = new THREE.Mesh(new THREE.PlaneGeometry(10.3, 5.3), screenMat);
-      screen.rotation.y = Math.PI / 2; screen.position.set(side * (F.hl + 11.85), 9.5, 0);
-      this.scene.add(screen);
-    }
-  }
-
-  private paintCrowd(colors: string[]) {
-    const c = new THREE.Color(); const neutral = ['#2a2a30', '#ece8de', '#3b3f4a', '#c9c3b5'];
-    for (let i = 0; i < this.crowdN; i++) {
-      const side = this.crowdBase[i * 4 + 2] < 0 ? 0 : 1; const r = Math.random();
-      c.set(r < 0.62 ? colors[side % colors.length] : r < 0.8 ? colors[(side + 1) % colors.length] : neutral[i % 4]); c.offsetHSL(0, 0, (Math.random() - 0.5) * 0.12);
-      this.crowd.setColorAt(i, c);
-    }
-    this.crowd.instanceColor!.needsUpdate = true;
+    const fill = new THREE.DirectionalLight('#b59cff', 0.9); fill.position.set(15, 20, -12); this.scene.add(fill);
   }
 
   private buildBall() {
@@ -359,16 +243,35 @@ export class Arena {
     return { g, body, head, legL, legR, armL, armR, mouth, details, label, tag };
   }
 
+  /** Joueur basé sur le personnage Sénégal privé (03B-bis) avec la tenue de sa nation. */
+  private buildHero(gk: boolean, i: number, role: number, nation: Nation): PlayerRig {
+    const [j, t, sh] = nation.kit;
+    const base: KitColours = KIT_PRESETS[nation.id]?.kit ?? { jersey: j, trim: t, shorts: sh, socks: j, number: '#ffffff' };
+    const kit: KitColours = gk ? { jersey: j === '#f7d117' ? '#ff6a1a' : '#c6ff2a', trim: '#111111', shorts: '#141921', socks: '#141921', number: '#ffffff' } : base;
+    const skins = ['orig', 'brown', 'medium', 'deep', 'light'];
+    const skin = SKIN_PRESETS[skins[(i * 3 + nation.code.charCodeAt(1)) % skins.length]].colour;
+    const hero = new SenegalCharacter(this.heroAsset!, { kit, number: String([1, 4, 8, 10, 9][role] ?? role + 2), skin });
+    hero.group.scale.setScalar(HERO_SCALE);
+    const g = new THREE.Group(); g.add(hero.group);
+    const tag = document.createElement('div'); tag.className = 'tag';
+    const label = new CSS2DObject(tag); label.position.y = 2.5; g.add(label);
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), this.blobMat);
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.015; g.add(shadow);
+    this.scene.add(g);
+    const e = () => new THREE.Group();
+    return { g, body: e(), head: e(), legL: e(), legR: e(), armL: e(), armR: e(), mouth: new THREE.Mesh(), details: e(), label, tag, hero };
+  }
+
   private syncTeams() {
     const m = this.game.match, teams = this.game.teams;
     const key = m && teams ? `${teams.join('-')}-${m.p.map((p) => p.name).join(',')}` : '';
     if (key === this.teamsKey) return; this.teamsKey = key;
-    for (const r of this.rigs) { this.scene.remove(r.g); r.label.element.remove(); }
-    this.rigs = []; if (!m || !teams) return;
+    for (const r of this.rigs) { this.scene.remove(r.g); r.label.element.remove(); r.hero?.dispose(); }
+    this.rigs = []; if (!m || !teams) { this.stadium.setNeutral(); return; }
     const nat = teams.map(nationById);
-    this.paintCrowd([nat[0].kit[0], nat[1].kit[0]]);
+    this.stadium.setTeams(nat[0], nat[1]);
     for (const p of m.p) {
-      const r = this.buildPlayer(nat[p.team].kit, p.role === 0, p.i, nat[p.team]);
+      const r = this.heroAsset ? this.buildHero(p.role === 0, p.i, p.role, nat[p.team]) : this.buildPlayer(nat[p.team].kit, p.role === 0, p.i, nat[p.team]);
       r.tag.innerHTML = `<span class="sw" style="background:${nat[p.team].kit[0]}"></span>${escapeHtml(p.name)}`;
       r.tag.classList.toggle('human', !p.bot); this.rigs.push(r);
     }
@@ -403,8 +306,8 @@ export class Arena {
     if (s) this.apply(s, dt);
     this.trophy.visible = g.phase === 'ceremony';
     if (this.trophy.visible) { this.trophy.rotation.y += dt * 0.6; this.trophy.position.set(0, 0, 0); this.ceremonyPose(); }
-    this.animateCrowd(dt); this.animateConfetti(dt); this.cameraUpdate(dt, s);
-    for (const t of this.boardsTex) t.offset.x = (this.t * 0.05) % 1;
+    this.stadium.setCeremony(g.phase === 'ceremony'); this.stadium.update(this.t, this.excitement);
+    this.animateConfetti(dt); this.cameraUpdate(dt, s);
     this.excitement = Math.max(0.15, this.excitement - dt * 0.12);
     this.renderer.render(this.scene, this.camera); this.labels.render(this.scene, this.camera);
     this.governPerformance();
@@ -420,7 +323,8 @@ export class Arena {
     if (elapsed < 4500) return;
     const fps = this.perfFrames * 1000 / elapsed;
     this.perfStart = now; this.perfFrames = 0;
-    if (fps >= (this.quality === 'high' ? 29 : 28)) return;
+    // 03C : vise une cadence régulière (≥ 42 i/s mesurés ⇒ images ≤ 33 ms) plutôt que le seuil limite de 30.
+    if (fps >= (this.quality === 'low' ? 28 : 42)) return;
     if (this.quality === 'high' && this.adaptiveStep === 0) {
       // Les ombres de contact peintes sont déjà présentes sous chaque joueur.
       this.renderer.shadowMap.enabled = false; this.sun.castShadow = false;
@@ -430,6 +334,9 @@ export class Arena {
       this.renderer.setPixelRatio(this.basePixelRatio * this.renderScale);
       this.resize();
       this.adaptiveStep++;
+    } else if (this.adaptiveStep < 9) {
+      // Dernier palier : foule et faisceaux allégés (réglages « basse » du stade).
+      this.stadium.setQuality('low'); this.adaptiveStep = 9;
     }
   }
 
@@ -437,6 +344,12 @@ export class Arena {
     this.rigs.forEach((r, i) => {
       const o = i * NF; const [x, z, dir, run, sp, cel, sad, dive, kick] = s.p.subarray(o, o + NF);
       r.g.position.set(x, 0, z); r.g.rotation.y = dir;
+      if (r.hero) {
+        const mo: Motion = dive ? 'dive' : cel ? 'celebrate' : kick > 0 ? 'shot' : sp < 0.45 ? 'idle' : sp < 2.6 ? 'walk' : sp < 5.6 ? 'run' : 'sprint';
+        if (mo !== r.motion) { r.motion = mo; r.hero.setMotion(mo); }
+        r.hero.group.scale.x = dive < 0 ? -HERO_SCALE : HERO_SCALE; // plongeon miroir côté gauche
+        r.hero.update(this.replaying ? dt * 0.5 : dt); void sad; return;
+      }
       const k = Math.min(1, sp / 6), sw = Math.sin(run * 2.2) * k;
       r.legL.rotation.x = sw * 0.9; r.legR.rotation.x = kick > 0 ? -1.3 * (kick / 0.3) : -sw * 0.9;
       r.armL.rotation.x = -sw * 0.7; r.armR.rotation.x = sw * 0.7;
@@ -459,16 +372,10 @@ export class Arena {
     this.rigs.forEach((r, i) => {
       const p = m.p[i]; if (p.team !== w) { r.g.visible = false; return; }
       const a = (p.role / 5) * Math.PI * 2 + this.t * 0.25; r.g.position.set(Math.cos(a) * 2.6, 0, Math.sin(a) * 2.6); r.g.lookAt(0, 0, 0);
+      if (r.hero) { if (r.motion !== 'celebrate') { r.motion = 'celebrate'; r.hero.setMotion('celebrate'); } r.hero.group.scale.x = HERO_SCALE; r.hero.update(1 / 60); return; }
       r.body.position.y = Math.abs(Math.sin(this.t * 6 + i)) * 0.4; r.armL.rotation.set(0, 0, -2.6); r.armR.rotation.set(0, 0, 2.6); r.head.rotation.x = 0; r.body.rotation.set(0, 0, 0);
     });
     this.ownerRing.visible = false;
-  }
-
-  private animateCrowd(_dt: number) {
-    const arr = this.crowd.instanceMatrix.array as Float32Array; const ex = this.excitement; const n = this.crowd.count;
-    const stride = this.quality === 'low' ? 2 : 1; const start = Math.floor(this.t * 60) % stride;
-    for (let i = start; i < n; i += stride) { const ph = this.crowdPhase[i]; arr[i * 16 + 13] = this.crowdBase[i * 4 + 1] + Math.max(0, Math.sin(this.t * (5 + ph * 0.4) + ph)) * 0.32 * ex; }
-    this.crowd.instanceMatrix.needsUpdate = true;
   }
 
   private animateConfetti(dt: number) {
@@ -506,10 +413,12 @@ export class Arena {
       const focus = THREE.MathUtils.clamp(bx, -F.hl + 5.5, F.hl - 6.5);
       const lateral = THREE.MathUtils.clamp(bz * 0.36, -3.2, 3.2);
       const close = m.phase === 'goal';
-      fov = close ? 46 : 52;
-      P.set(focus - (close ? 10 : 13.2), close ? 15.7 : 20.5, lateral + 5.2);
-      L.set(focus + (close ? 1.7 : 2.4), 0.55, lateral);
+      fov = close ? CAM.fovGoal : CAM.fov;
+      P.set(focus - (close ? CAM.backGoal : CAM.back), close ? CAM.hGoal : CAM.h, lateral * CAM.latK + CAM.side);
+      L.set(focus + (close ? CAM.aheadGoal : CAM.ahead), CAM.lookY, lateral);
     }
+    const shot = SHOTS[SHOT];
+    if (shot && g.phase !== 'ceremony') { mode = 'shot:' + SHOT; fov = shot[6]; P.set(shot[0], shot[1], shot[2]); L.set(shot[3], shot[4], shot[5]); }
     const alpha = mode !== this.camMode ? 1 : 1 - Math.exp(-speed * dt);
     this.camMode = mode;
     this.camPos.lerp(P, alpha); this.camLook.lerp(L, alpha);

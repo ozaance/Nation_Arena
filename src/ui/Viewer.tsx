@@ -92,6 +92,7 @@ export function Viewer() {
       while (logs.length) { const l = logs.shift()!; send({ t: 'log', ...l }); }
     }, 500);
     if (params.get('reg')) game.cfg.regSeconds = +params.get('reg')!;
+    Object.assign(window, { naMetrics: () => arena.metrics() }); // diagnostic perf (lecture seule)
     if (params.get('autostart') !== '0') game.startTournament();
     for (let i = 0; i < +(params.get('sim') ?? 0) * 60; i++) game.update(1 / 60); // outil de debug : avance rapide
     return () => { cancelAnimationFrame(raf); clearInterval(hudT); clearInterval(stT); window.removeEventListener('resize', onResize); window.removeEventListener('pointerdown', unlock); arena.dispose(); };
