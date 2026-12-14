@@ -1,3 +1,29 @@
+# Mission 03B-bis — Personnage Sénégal (Higgsfield + Meshy 7) : aperçu local prêt pour validation
+
+Dernière mise à jour : 2026-12-14. Reprise par Claude Code après l'arrêt de Codex. Rapport complet : `docs/03B-BIS/RAPPORT.md`.
+
+- **Modèle privé :** `private-assets/` est ignoré par Git. Pas de commit, de push ni de déploiement du GLB tant que les droits Higgsfield/Meshy ne sont pas confirmés. Vercel affiche le Footballer CC BY en repli.
+- **Corrections :**
+  - écusson du dos et « 01 » inversé supprimés en couleur **et** en normales ;
+  - numéros avant et arrière convertis en décalques ;
+  - poids 9,6 Mo → 2,1 Mo (HD) / 1,2 Mo (match), via le script reproductible `tools/03bbis/build_senegal.py`.
+- **Laboratoire :** `character.html` charge le Sénégal par défaut en local.
+  - 11 gestes procéduraux sur le squelette Meshy (24 os), avec contact au sol cinématique ;
+  - personnalisation du kit (6 presets), du numéro et de la carnation (4 + l'originale) ;
+  - pas de variante de coiffure : découpe Blender nécessaire.
+- **Performances :** Intel HD 6000, 10 joueurs à 1080×1920 : ~60 FPS en haute, basse et adaptative, p95 17,7 ms, 18 draw calls. Le footballer fait 49,5 FPS et 128 draw calls en haute. Mesure limitée au laboratoire, sans OBS.
+- **Contrôles :** `npm test` 9 réussis + 1 ignoré, `npm run build` réussi, aucun asset privé dans `dist/`. `src/engine/` non modifié.
+- **Restant :**
+  - relief de l'écusson dans le maillage (Blender) ;
+  - masque par zone (short ou chaussures distincts) ;
+  - clips d'animation finaux ;
+  - confirmation des droits (offre Higgsfield utilisée) ;
+  - validation artistique.
+  
+  Pas d'intégration au match ni de mission 03C.
+
+---
+
 # Mission 03B — Premier personnage 3D : aperçu technique prêt pour validation artistique
 
 Dernière mise à jour : 2026-12-14. Branche `feature/visual-overhaul`, worktree isolé. Mission 03A validée par l’utilisateur ; **aucune modification de `main`, de la production ou du moteur de jeu**.

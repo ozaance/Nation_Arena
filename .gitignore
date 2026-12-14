@@ -2,3 +2,6 @@ node_modules
 dist
 .env*
 .DS_Store
+
+# Original 03B-bis asset pending commercial redistribution review
+private-assets/
