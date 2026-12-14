@@ -23,6 +23,9 @@ interface Snap { p: Float32Array; b: [number, number, number, number]; owner: nu
 const SKINS = ['#f1c7a5', '#d9a47c', '#b07a52', '#8a5a3a', '#5e3b26', '#e8b890'];
 const HAIRS = ['#1b1410', '#3a2516', '#0d0d0d', '#6b4a2b', '#c9a15a', '#222'];
 
+/** 04A : ombre de contact partagée par tous les joueurs (créée une fois au lieu de 10 par match). */
+const BLOB_GEO = new THREE.PlaneGeometry(1.25, 1.25);
+
 function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')!);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
@@ -254,7 +257,7 @@ export class Arena {
     details.visible = this.quality !== 'low';
     const tag = document.createElement('div'); tag.className = 'tag';
     const label = new CSS2DObject(tag); label.position.y = 2.62; g.add(label);
-    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), this.blobMat);
+    const shadow = new THREE.Mesh(BLOB_GEO, this.blobMat); // 04A : géométrie partagée (évite une fuite à chaque match)
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.015; g.add(shadow);
     this.scene.add(g);
     return { g, body, head, legL, legR, armL, armR, mouth, details, label, tag };
@@ -273,7 +276,7 @@ export class Arena {
     const g = new THREE.Group(); g.add(hero.group);
     const tag = document.createElement('div'); tag.className = 'tag';
     const label = new CSS2DObject(tag); label.position.y = 2.5; g.add(label);
-    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), this.blobMat);
+    const shadow = new THREE.Mesh(BLOB_GEO, this.blobMat); // 04A : géométrie partagée (évite une fuite à chaque match)
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.015; g.add(shadow);
     this.scene.add(g);
     const e = () => new THREE.Group();

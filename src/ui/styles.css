@@ -2,6 +2,7 @@
 * { box-sizing: border-box; margin: 0; }
 body { background: #000; color: #fff; font-family: var(--f); }
 body.viewer { overflow: hidden; }
+body.diffusion, body.diffusion * { cursor: none !important; } /* 04A : aucun curseur à l'antenne */
 
 /* ---------- Diffusion 9:16 ---------- */
 .stage-wrap { position: fixed; inset: 0; display: grid; place-items: center; background: #000; }
@@ -59,6 +60,7 @@ body.viewer { overflow: hidden; }
 .panel h3 { font-size: 3cqw; letter-spacing: .2em; text-transform: uppercase; color: var(--gold2); font-weight: 500; }
 .panel p { color: #bbb; font-size: 2.8cqw; margin: 1cqw 0 2cqw; }
 .reg .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4cqw; }
+.reg p.credit { font-size: 1.9cqw; color: #8d8d8d; margin: 1.6cqw 0 0; line-height: 1.35; } /* 04A : crédit CC BY de la voix */
 .nat { display: flex; align-items: center; gap: 1.4cqw; background: rgba(255,255,255,.05); padding: 1.3cqw 1.6cqw; border-radius: 1cqw; font-size: 3.2cqw; }
 .nat b { flex: 1; text-align: left; font-weight: 600; } .nat span { color: var(--gold); font-weight: 700; }
 .mini { margin-top: 2.4cqw; font-size: 2.8cqw; } .mini h3 { margin-bottom: 1cqw; }

@@ -14,7 +14,13 @@ npm run build        # build de production dans dist/
 
 Paramètres d'URL de la diffusion : `?q=low|medium|high` (qualité), `?reg=10` (durée des inscriptions en s), `?autostart=0`, `?sim=30` (debug : avance rapide de 30 s).
 
-**OBS / TikTok LIVE Studio** : source navigateur `http://localhost:5173/?q=high` en **1080×1920**. La régie communique via le websocket du serveur de dev, donc elle fonctionne aussi avec la source navigateur d'OBS. Sans serveur de dev (build statique), le canal se replie sur `BroadcastChannel`, qui ne marche qu'entre onglets d'un même navigateur.
+**Live (OBS, macOS)** : double-cliquer sur `tools/live/lancer-nations-arena.command`. Le lanceur compile le jeu, démarre le serveur local `http://127.0.0.1:5173`, ouvre la régie et OBS sur la scène « LIVE ». La scène est une source navigateur 720×1280 à 30 i/s, `?diffusion=1&q=low`, son capté par OBS. Guide : `docs/04A/GUIDE.md` ; configuration OBS : `tools/live/obs/`.
+Le serveur local (dev comme `vite preview`) fournit :
+- le relais régie ↔ diffusion (websocket en dev, `/__relay` en preview) ;
+- la voix du commentateur (`/__voice`) : **Piper TTS** local, modèle `fr_FR-mls-medium` sous CC BY 4.0, installé dans `.voice/` (ignoré par Git) par `tools/voice/installer-voix.command`. Choix de la voix : `tools/voice/voix.json`. Licences et crédit à afficher : `docs/04A/VOIX.md` ;
+- les personnages privés `senegal-*`, lus sur le disque. Le reste de `private-assets/` n'est jamais servi.
+
+Les serveurs n'écoutent que sur 127.0.0.1 : ils ne sont pas accessibles depuis le Wi-Fi. En diffusion (`?diffusion=1`), la voix est Piper ou rien : la voix du navigateur, qui utilise sur Mac les voix Apple réservées à un usage personnel, n'est jamais employée. Hors diffusion (tests privés, aperçu Vercel), le commentateur utilise la voix du navigateur, et le canal se replie sur `BroadcastChannel` (onglets d'un même navigateur).
 
 ## Architecture
 

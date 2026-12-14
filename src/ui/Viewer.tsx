@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Game, type GPhase } from '../game/game';
 import { Arena, type Quality } from '../render/arena';
 import { StadiumAudio } from '../render/audio';
-import { Commentator, WebSpeechTTS, ElevenLabsTTS } from '../game/commentator';
+import { Commentator, WebSpeechTTS, ElevenLabsTTS, LocalVoiceTTS, SilentTTS, PRELOAD_LINES, type TTSProvider } from '../game/commentator';
 import { openChannel, type Msg } from '../net/channel';
 import { nationById, type Nation } from '../engine/nations';
 import { MATCH_SECONDS } from '../engine/sim';
@@ -23,12 +23,16 @@ let currentArena: { kits: { outfield: { jersey: string }[] } | null } | null = n
 const arenaKits = () => currentArena?.kits?.outfield.map((k) => k.jersey);
 let fid = 0;
 
+/** 04A : résumé des délais de la voix (ms) envoyé à la régie. */
+const latStats = (l: number[]) => { const s = [...l].sort((a, b) => a - b); return { n: s.length, moy: s.length ? Math.round(s.reduce((a, b) => a + b, 0) / s.length) : 0, p95: s[Math.floor(s.length * 0.95)] ?? 0, max: s.at(-1) ?? 0 }; };
+
 export function Viewer() {
   const host = useRef<HTMLDivElement>(null);
   const [hud, setHud] = useState<Hud | null>(null);
   const [feed, setFeed] = useState<Feed[]>([]);
   const [banner, setBanner] = useState<{ id: number; title: string; sub: string; color: string } | null>(null);
   const [line, setLine] = useState('');
+  const [voiceCredit, setVoiceCredit] = useState(''); // 04A : crédit CC de la voix, visible des spectateurs
 
   useEffect(() => {
     const kv = { get: (k: string) => localStorage.getItem(k), set: (k: string, v: string) => localStorage.setItem(k, v) };
@@ -36,6 +40,18 @@ export function Viewer() {
     const arena = new Arena(host.current!, game, (params.get('q') as Quality) || 'medium');
     const audio = new StadiumAudio(game); audio.start();
     const web = new WebSpeechTTS(); const com = new Commentator(game, web);
+    // 04A : en diffusion, seule la voix Piper locale (licence CC BY 4.0) est utilisée, sinon silence. Jamais la voix du navigateur :
+    // sur Mac elle utilise les voix Apple, réservées à un usage personnel non commercial (tests privés hors diffusion uniquement).
+    const local = new LocalVoiceTTS(); let voiceOut: TTSProvider = web;
+    if (broadcast) {
+      com.tts = voiceOut = local;
+      void LocalVoiceTTS.available().then((ok) => {
+        if (ok) { LocalVoiceTTS.preload(PRELOAD_LINES); void fetch('/__voice?credit').then((r) => r.json()).then((j: { credit?: string }) => setVoiceCredit(j.credit ?? '')).catch(() => undefined); }
+        else { const silent = new SilentTTS(); if (com.tts === local) com.tts = silent; voiceOut = silent; game.log('warn', 'Voix du commentateur indisponible : diffusion sans voix.'); }
+        Object.assign(window, { __naVoice: com.tts?.name });
+      });
+    }
+    if (broadcast) document.body.classList.add('diffusion');
     let lastResult: Hud['result']; const logs: { level: string; msg: string; at: number }[] = [];
     const push = (text: string, kind: string) => { const id = ++fid; setFeed((f) => [...f.slice(-4), { id, text, kind }]); setTimeout(() => setFeed((f) => f.filter((x) => x.id !== id)), 4500); };
     const flash = (title: string, sub: string, color: string, ms = 3800) => { const id = ++fid; setBanner({ id, title, sub, color }); setTimeout(() => setBanner((b) => (b?.id === id ? null : b)), ms); };
@@ -62,10 +78,10 @@ export function Viewer() {
         } else if (m.t === 'config') {
           if (m.nations?.length === 8) game.cfg.nations = m.nations;
           if (m.regSeconds) game.cfg.regSeconds = m.regSeconds;
-          if (m.volume !== undefined) { audio.setVolume(m.volume); web.volume = m.volume; }
+          if (m.volume !== undefined) { audio.setVolume(m.volume); web.volume = local.volume = m.volume; }
           if (m.voice !== undefined) com.enabled = m.voice;
           if (m.quality) arena.setQuality(m.quality as Quality);
-          if (m.eleven !== undefined) com.tts = m.eleven ? new ElevenLabsTTS(m.eleven.key, m.eleven.voice) : web;
+          if (m.eleven !== undefined) com.tts = m.eleven ? new ElevenLabsTTS(m.eleven.key, m.eleven.voice) : voiceOut;
         }
       } catch (e) { logs.push({ level: 'error', msg: (e as Error).message, at: Date.now() }); }
     });
@@ -93,7 +109,7 @@ export function Viewer() {
     }, 100);
     const stT = setInterval(() => {
       const m = game.match;
-      send({ t: 'status', s: { phase: game.phase, paused: game.paused, fps: Math.round(fps), frameMs: +frameMs.toFixed(2), label: game.tournament?.current() ? game.tournament.label() : '', teams: game.teams, score: m?.score, time: m ? Math.round(m.time) : 0, users: game.roster.users.size, onPitch: m ? m.p.filter((p) => !p.bot).map((p) => p.userId) : [], quality: arena.quality, renderScale: arena.renderScale, shadows: arena.shadowsActive, drawCalls: arena.drawCalls, triangles: arena.triangles, cfg: game.cfg } });
+      send({ t: 'status', s: { phase: game.phase, paused: game.paused, fps: Math.round(fps), frameMs: +frameMs.toFixed(2), label: game.tournament?.current() ? game.tournament.label() : '', teams: game.teams, score: m?.score, time: m ? Math.round(m.time) : 0, users: game.roster.users.size, onPitch: m ? m.p.filter((p) => !p.bot).map((p) => p.userId) : [], quality: arena.quality, renderScale: arena.renderScale, shadows: arena.shadowsActive, drawCalls: arena.drawCalls, triangles: arena.triangles, gpuMem: (({ geometries, textures }) => ({ geometries, textures }))(arena.metrics()), voice: { name: com.tts?.name, ...latStats(local.lat) }, cfg: game.cfg } });
       while (logs.length) { const l = logs.shift()!; send({ t: 'log', ...l }); }
     }, 500);
     if (params.get('reg')) game.cfg.regSeconds = +params.get('reg')!;
@@ -133,6 +149,7 @@ export function Viewer() {
                 <h2>INSCRIPTIONS <em>{Math.max(0, Math.ceil(h.left))}s</em></h2>
                 <p>Commente le nom de ta nation pour entrer sur le terrain</p>
                 <div className="grid">{h.nations.map((n) => <div key={n.id} className="nat"><Flag n={n} /><b>{n.name}</b><span>{h.counts[n.id] ?? 0}</span></div>)}</div>
+                {voiceCredit && <p className="credit">{voiceCredit}</p>}
                 {h.scorers.length > 0 && <div className="mini"><h3>Meilleurs buteurs</h3>{h.scorers.map((s, i) => <div key={i}><span>{i + 1}. {s.name}</span><b>{s.goals}</b></div>)}</div>}
               </div>
             )}

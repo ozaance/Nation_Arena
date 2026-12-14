@@ -151,6 +151,7 @@ export class Stadium {
   private flags!: THREE.InstancedMesh; private flagBase!: Float32Array; private flagN = 0;
   private flagAtlas: THREE.CanvasTexture | null = null;
   private bigFlags: THREE.Mesh[] = [];
+  private teamFlags: THREE.Texture[] = [];
   private flagUniforms = { uTime: { value: 0 } };
   private crowdUniforms = { uTime: { value: 0 }, uEx: { value: 0.2 } };
   private frameNo = 0;
@@ -437,6 +438,7 @@ export class Stadium {
     Promise.all([flagCanvasTexture(a), flagCanvasTexture(b)]).then(([ta, tb]) => {
       if (this.teamsKey !== key) { ta.dispose(); tb.dispose(); return; }
       [ta, tb].forEach((t, i) => { const r = flagRatio([a, b][i].id); this.bigFlags[i].scale.set(r, 1, 1); this.setFlagMap(this.bigFlags[i], t); });
+      this.teamFlags.forEach((t) => t.dispose()); this.teamFlags = [ta, tb]; // 04A : libère les drapeaux du match précédent
       this.setAtlas(ta, tb);
     });
   }

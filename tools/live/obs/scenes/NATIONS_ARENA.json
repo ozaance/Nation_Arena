@@ -1,0 +1,32 @@
+{
+  "name": "NATIONS ARENA",
+  "current_scene": "LIVE",
+  "current_program_scene": "LIVE",
+  "scene_order": [{ "name": "LIVE" }],
+  "sources": [
+    {
+      "id": "scene", "versioned_id": "scene", "name": "LIVE", "uuid": "6f1c2a4e-0a4d-4c5b-9a61-04a0a0000001",
+      "settings": { "custom_size": false, "id_counter": 1, "items": [
+        { "name": "Jeu NATIONS ARENA", "source_uuid": "6f1c2a4e-0a4d-4c5b-9a61-04a0a0000002", "id": 1, "visible": true, "locked": true,
+          "rot": 0.0, "pos": { "x": 0.0, "y": 0.0 }, "scale": { "x": 1.0, "y": 1.0 }, "align": 5,
+          "bounds_type": 0, "bounds_align": 0, "bounds": { "x": 0.0, "y": 0.0 }, "crop_left": 0, "crop_top": 0, "crop_right": 0, "crop_bottom": 0,
+          "scale_filter": "disable", "blend_method": "default", "blend_type": "normal" } ] },
+      "mixers": 0, "volume": 1.0, "enabled": true, "muted": false
+    },
+    {
+      "id": "browser_source", "versioned_id": "browser_source", "name": "Jeu NATIONS ARENA", "uuid": "6f1c2a4e-0a4d-4c5b-9a61-04a0a0000002",
+      "settings": { "url": "http://127.0.0.1:5173/?diffusion=1&q=low", "width": 720, "height": 1280, "fps_custom": true, "fps": 30,
+        "reroute_audio": true, "shutdown": false, "restart_when_active": false, "css": "", "webpage_control_level": 1 },
+      "mixers": 255, "volume": 1.0, "monitoring_type": 2, "enabled": true, "muted": false, "sync": 0, "balance": 0.5
+    }
+  ],
+  "groups": [],
+  "quick_transitions": [],
+  "transitions": [],
+  "current_transition": "Fondu",
+  "transition_duration": 300,
+  "saved_projectors": [],
+  "preview_locked": false,
+  "scaling_enabled": false,
+  "modules": {}
+}

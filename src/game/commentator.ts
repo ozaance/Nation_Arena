@@ -20,6 +20,42 @@ export class WebSpeechTTS implements TTSProvider {
   cancel() { if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); }
 }
 
+/** 04A : voix du commentateur en diffusion = Piper TTS local (servi par /__voice, licence CC BY 4.0, voir docs/04A/VOIX.md).
+ *  Le son est joué par la page, donc capté par la source navigateur d'OBS. Phrases jouées une à une (file du Commentator). */
+export class LocalVoiceTTS implements TTSProvider {
+  name = 'piper'; volume = 1; private audio = typeof Audio !== 'undefined' ? new Audio() : undefined; private url = ''; // un seul élément audio réutilisé
+  static async available() { try { return (await fetch('/__voice?t=')).status === 204; } catch { return false; } }
+  /** Prépare en arrière-plan les phrases fixes (cache du serveur), sans ralentir les phrases du direct. */
+  static preload(lines: string[]) { void fetch('/__voice?preload', { method: 'POST', body: JSON.stringify(lines) }).catch(() => undefined); } // une seule requête : ne bloque pas les connexions du navigateur
+  private gen = 0;
+  /** Délais mesurés entre la demande d'une réplique et le début du son (ms), pour la régie. */
+  readonly lat: number[] = [];
+  /** Découpe en phrases : la première est jouée pendant que la suivante se calcule. Les fragments fréquents (« BUUUT ! », scores) sortent du cache. */
+  async speak(text: string) {
+    if (this.volume <= 0) return;
+    const gen = ++this.gen; const a = this.audio;
+    const get = (t: string) => fetch(`/__voice?t=${encodeURIComponent(t)}`).then((r) => { if (!r.ok) throw new Error(`voix locale ${r.status}`); return r.blob(); });
+    const sents = splitSentences(text); let next = get(sents[0]);
+    const t0 = performance.now(); let first = true;
+    for (let i = 0; i < sents.length; i++) {
+      const blob = await next; if (gen !== this.gen || !a) return; // annulée (phrase prioritaire) entre-temps
+      if (i + 1 < sents.length) { next = get(sents[i + 1]); next.catch(() => undefined); } // une seule requête à la fois : la suivante se calcule pendant la lecture
+      if (first) { first = false; this.lat.push(Math.round(performance.now() - t0)); if (this.lat.length > 500) this.lat.shift(); }
+      if (this.url) URL.revokeObjectURL(this.url); // libère aussi la réplique précédente, même interrompue
+      this.url = URL.createObjectURL(blob); a.src = this.url; a.volume = this.volume;
+      await new Promise<void>((res) => { a.onended = a.onerror = a.onpause = () => res(); void a.play().catch(() => res()); });
+      if (gen !== this.gen) return;
+    }
+  }
+  cancel() { this.gen++; this.audio?.pause(); }
+}
+
+/** Découpe un commentaire en phrases (après « ! », « ? » ou « . »). */
+export function splitSentences(text: string) { return text.split(/(?<=[!?.])\s+/).map((t) => t.trim()).filter(Boolean); }
+
+/** 04A : mode silencieux de secours (diffusion sans voix autorisée disponible). */
+export class SilentTTS implements TTSProvider { name = 'silence'; async speak() {} cancel() {} }
+
 /** Option ElevenLabs (non obligatoire, non activée par défaut). La clé est fournie à l'exécution, jamais stockée dans le dépôt. */
 export class ElevenLabsTTS implements TTSProvider {
   name = 'elevenlabs'; volume = 1; private audio?: HTMLAudioElement;
@@ -38,12 +74,21 @@ export class ElevenLabsTTS implements TTSProvider {
 }
 
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+/** Phrases fixes, préchargées par la voix locale au démarrage de la diffusion. */
+export const FIXED = {
+  post: ['Sur le poteau !', 'Le cadre le sauve !'],
+  penalties: 'Égalité ! Place à la séance de tirs au but !',
+  registration: 'Nouveau tournoi ! Écrivez le nom de votre pays pour rejoindre une équipe !',
+};
+const SCORES = Array.from({ length: 36 }, (_, i) => `${Math.floor(i / 6)} à ${i % 6}`);
+export const PRELOAD_LINES = ['BUUUT !', 'Coup de sifflet final !', "Coup d'envoi !", 'Champion !', ...FIXED.post, FIXED.penalties, FIXED.registration,
+  ...SCORES.map((s) => `${s} !`), ...SCORES.map((s) => `${s}.`)];
 export type Line = { text: string; prio: number };
 
 /** Transforme les événements réels du moteur en phrases, avec file de priorité (les lignes périmées sont abandonnées). */
 export class Commentator {
   onLine: (l: Line) => void = () => {};
-  enabled = true; private queue: (Line & { at: number })[] = []; private busy = false; private lastLow = 0;
+  enabled = true; private queue: (Line & { at: number })[] = []; private busy = false; private lastLow = 0; private token = 0;
   constructor(private game: Game, public tts: TTSProvider | null) { this.wire(); }
 
   private nm(pid: number) { return this.game.match?.p[pid]?.name ?? ''; }
@@ -52,15 +97,16 @@ export class Commentator {
     const now = performance.now();
     if (prio < 2 && now - this.lastLow < 2500) return; if (prio < 2) this.lastLow = now;
     this.onLine({ text, prio });
-    if (prio >= 3) { this.queue = []; this.tts?.cancel(); this.busy = false; }
+    if (prio >= 3) { this.queue = []; this.tts?.cancel(); this.busy = false; this.token++; }
     this.queue.push({ text, prio, at: now }); this.pump();
   }
   private async pump(): Promise<void> {
     if (this.busy || !this.enabled || !this.tts) { if (!this.enabled || !this.tts) this.queue = []; return; }
     const l = this.queue.shift(); if (!l) return;
     if (performance.now() - l.at > (l.prio >= 3 ? 8000 : 3500)) return this.pump();
-    this.busy = true;
+    this.busy = true; const tk = this.token;
     try { await this.tts.speak(l.text, l.prio >= 3); } catch (e) { this.game.log('warn', `Voix : ${(e as Error).message}`); }
+    if (tk !== this.token) return; // coupée par une phrase prioritaire : c'est elle qui tient la file (jamais deux voix à la fois)
     this.busy = false; this.pump();
   }
   private wire() {
@@ -68,11 +114,11 @@ export class Commentator {
     b.on('matchStart', ({ a, b: c, label }) => this.say(`${label} ! ${nationById(a).name} contre ${nationById(c).name}. Coup d'envoi !`, 3));
     b.on('shot', ({ pid, dist }) => { if (dist < 12) this.say(pick([`${this.nm(pid)} arme sa frappe !`, `Frappe de ${this.nm(pid)} !`, `${this.nm(pid)} tente sa chance !`]), 1); });
     b.on('save', ({ pid, catch: c }) => this.say(c ? pick([`Arrêt solide de ${this.nm(pid)} !`, `${this.nm(pid)} capte le ballon.`]) : pick([`Parade de ${this.nm(pid)} !`, `Quel réflexe de ${this.nm(pid)} !`]), 2));
-    b.on('post', () => this.say(pick(['Sur le poteau !', 'Le cadre le sauve !']), 2));
+    b.on('post', () => this.say(pick(FIXED.post), 2));
     b.on('tackle', ({ pid }) => { if (Math.random() < 0.35) this.say(`Beau tacle de ${this.nm(pid)}.`, 0); });
     b.on('dribble', ({ pid }) => this.say(pick([`${this.nm(pid)} efface son adversaire !`, `Crochet de ${this.nm(pid)} !`]), 1));
     b.on('goal', ({ team, pid, own, score }) => this.say(own ? `But contre son camp ! ${this.nat(team)} en profite. ${score[0]} à ${score[1]}.` : `BUUUT ! ${this.nm(pid)} marque pour ${this.nat(team)} ! ${score[0]} à ${score[1]} !`, 3));
-    b.on('penalties', () => this.say('Égalité ! Place à la séance de tirs au but !', 3));
+    b.on('penalties', () => this.say(FIXED.penalties, 3));
     b.on('penalty', ({ pid, scored }) => this.say(scored ? `${this.nm(pid)} transforme !` : `${this.nm(pid)} échoue !`, 2));
     b.on('qualified', ({ nationId, stage, result }) => {
       const s = `${result.score[0]} à ${result.score[1]}${result.pens ? `, ${result.pens[0]} à ${result.pens[1]} aux tirs au but` : ''}`;
@@ -81,6 +127,6 @@ export class Commentator {
     b.on('champion', ({ nationId }) => setTimeout(() => this.say(`${nationById(nationId).name} remporte le tournoi NATIONS ARENA ! Champion !`, 3), 4500));
     b.on('join', ({ name, nationId, result }) => { if (result !== 'locked') this.say(`Bienvenue ${name}, qui rejoint ${nationById(nationId).name} !`, 0); });
     b.on('gift', ({ name }) => this.say(`Merci ${name} pour le cadeau !`, 1));
-    b.on('phase', ({ phase }) => { if (phase === 'registration') this.say('Nouveau tournoi ! Écrivez le nom de votre pays pour rejoindre une équipe !', 3); });
+    b.on('phase', ({ phase }) => { if (phase === 'registration') this.say(FIXED.registration, 3); });
   }
 }

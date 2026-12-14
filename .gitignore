@@ -5,3 +5,6 @@ dist
 
 # Original 03B-bis asset pending commercial redistribution review
 private-assets/
+
+# Voix locale du commentateur (Piper, installée par tools/voice/installer-voix.command)
+.voice/

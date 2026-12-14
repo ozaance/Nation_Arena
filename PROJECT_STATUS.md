@@ -1,3 +1,45 @@
+# Mission 04A — Préparation de la diffusion live : CLÔTURÉE (2026-12-14)
+
+Dernière mise à jour : 2026-12-14 (Claude Code). Détails : `docs/04A/RAPPORT.md` (§11 vérifications finales, §12 voix), `docs/04A/VOIX.md`, guide : `docs/04A/GUIDE.md`. Validée par le porteur du projet ; voix A retenue par défaut ; commitée et poussée sur `feature/visual-overhaul`.
+
+- **Configuration officielle :**
+  - MacBook Air début 2015, macOS 12.7.6 ;
+  - OBS 32.1.2 en 720×1280, 30 FPS, qualité basse, H.264 matériel ;
+  - commentateur vocal local gratuit ;
+  - lanceur unique.
+- **Blocage de la voix levé (option 2).**
+  - **Piper TTS local**, modèle `fr_FR-mls-medium`, sous **CC BY 4.0**. Il remplace la voix Apple, interdite en diffusion publique.
+  - Voix A retenue par défaut (locuteur 36). Les autres voix autorisées restent sélectionnables dans `tools/voice/voix.json`.
+  - En diffusion : Piper ou silence, jamais de voix Apple.
+  - Crédit CC BY 4.0 affiché aux spectateurs (panneau des inscriptions : source, lien de licence, « modèle non modifié ») ; à reprendre aussi dans la description du live.
+  - Voix écartées :
+    - Kokoro : voix féminine seulement, et un nouveau Python serait nécessaire ;
+    - eSpeak NG : trop robotique ;
+    - Piper gilles et mls_1840 : dérivés d'un modèle non commercial ;
+    - Piper tom : licence AGPL.
+- **Endurance de 30 min avec Piper, dans OBS avec enregistrement :**
+  - sortie 29,9 i/s, jeu 29,7 FPS ;
+  - pertes : 0,41 % au rendu, 0,21 % à l'encodage ;
+  - Piper : 15 % d'un cœur et 272 Mo ;
+  - délai de la voix : 0,54 s en moyenne, 95 % sous 1,3 s.
+- **Sécurité :**
+  - serveurs `dev` et `preview` limités à 127.0.0.1 ;
+  - `private-assets/` filtré aussi en développement : seuls les personnages `senegal-*` sont servis ;
+  - aucun secret dans Git.
+- **Déjà vérifié (validation finale 04A) :**
+  - lanceur fiable après fermeture et réouverture ;
+  - configuration OBS sans secret ;
+  - moteur inchangé.
+- **Tests :** 50 réussis, 1 ignoré, dont un test qui interdit la voix Apple en diffusion ; compilation OK.
+- **Limites :**
+  - aucun live réel ;
+  - clé de diffusion TikTok non vérifiée ;
+  - exigences officielles de TikTok introuvables ;
+  - mémoire saturée si d'autres applications restent ouvertes ;
+  - action souvent dans le tiers bas de l'image ;
+  - OBS 32.1.2 n'est plus maintenu.
+- **Non fait :** live réel ; missions 04B à 04D. La mission 04A-BIS (RDC, GIFT POWER SYSTEM) est suivie séparément.
+
 # Mission 03D — Finalisation des animations : CLÔTURÉE (2026-12-14)
 
 Dernière mise à jour : 2026-12-14 (Claude Code). Détails : `docs/03D/RAPPORT.md`. Validée définitivement par le porteur du projet, limitations acceptées ; aucune retouche graphique ou d'animation supplémentaire demandée.

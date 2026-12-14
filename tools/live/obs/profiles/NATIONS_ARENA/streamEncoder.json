@@ -1,0 +1,1 @@
+{"rate_control":"ABR","bitrate":3000,"limit_bitrate":true,"max_bitrate":3500,"max_bitrate_window":1.5,"keyint_sec":2,"profile":"main","bframes":false}

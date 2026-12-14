@@ -1,0 +1,38 @@
+{
+  "actif": "A",
+  "voix": {
+    "A": {
+      "modele": "fr_FR-mls-medium",
+      "locuteur": 36,
+      "vitesse": 0.9,
+      "licence": "CC BY 4.0 (Multilingual LibriSpeech)",
+      "credit": "Voix de synthèse Piper · modèle fr_FR-mls-medium · données Multilingual LibriSpeech (Pratap et al., 2020) · CC BY 4.0 creativecommons.org/licenses/by/4.0 · modèle non modifié"
+    },
+    "B": {
+      "modele": "fr_FR-mls-medium",
+      "locuteur": 46,
+      "vitesse": 0.9,
+      "licence": "CC BY 4.0 (Multilingual LibriSpeech)",
+      "credit": "Voix de synthèse Piper · modèle fr_FR-mls-medium · données Multilingual LibriSpeech (Pratap et al., 2020) · CC BY 4.0 creativecommons.org/licenses/by/4.0 · modèle non modifié"
+    },
+    "C": {
+      "modele": "fr_FR-upmc-medium",
+      "locuteur": 1,
+      "vitesse": 0.9,
+      "licence": "CC BY-SA 4.0 (UPMC Pierre) — partage à l'identique",
+      "credit": "Voix de synthèse Piper · modèle fr_FR-upmc-medium · données UPMC Pierre (ISIR/UPMC) · CC BY-SA 4.0 creativecommons.org/licenses/by-sa/4.0 · modèle non modifié"
+    }
+  },
+  "modeles": {
+    "fr_FR-mls-medium": {
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/mls/medium/fr_FR-mls-medium.onnx",
+      "sha256": "0ed223f78466917f2bae05ee90096ce69ab1fdeb251f55590d0e7422d234e162",
+      "config_sha256": "252b0b0a6e4cc4949e23eccb956f9c779986c32f934f2f7e2191e5fdc2edca61"
+    },
+    "fr_FR-upmc-medium": {
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/upmc/medium/fr_FR-upmc-medium.onnx",
+      "sha256": "5fb1f33170653efe62f5d209d7c89743c5402e24e6010cb0b66cd39ec836e315",
+      "config_sha256": "ee6df9a4ee72b042c0f8dc666bf3045c8a0c126c71b7bc5e45d2c61bcbdf8954"
+    }
+  }
+}

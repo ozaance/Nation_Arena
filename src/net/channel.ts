@@ -1,4 +1,4 @@
-/** Canal admin <-> diffusion. En dev : relais websocket du serveur Vite (marche entre navigateurs et OBS). Sinon : BroadcastChannel (même navigateur). */
+/** Canal admin <-> diffusion. En dev : relais websocket du serveur Vite (marche entre navigateurs et OBS). Build local (04A) : relais /__relay du serveur de live. Sinon : BroadcastChannel (même navigateur). */
 export type Msg =
   | { t: 'cmd'; action: 'start' | 'pause' | 'resume' | 'restart' | 'skipReg' | 'resetBoard' }
   | { t: 'chat'; userId: string; name: string; text: string }
@@ -15,5 +15,13 @@ export function openChannel(onMsg: (m: Msg) => void) {
     return (m: Msg) => hot.send('na:msg', { from: id, m });
   }
   const bc = new BroadcastChannel('nations-arena'); bc.onmessage = (e) => onMsg(e.data as Msg);
-  return (m: Msg) => bc.postMessage(m);
+  // 04A : serveur local du live (build) : relais /__relay entre navigateurs et OBS ; sinon BroadcastChannel (même navigateur).
+  let relay = false;
+  void fetch('/__relay?probe').then((r) => {
+    if (r.status !== 204) return;
+    relay = true; bc.close();
+    const es = new EventSource('/__relay');
+    es.onmessage = (e) => { try { const d = JSON.parse(e.data) as { from: string; m: Msg }; if (d.from !== id) onMsg(d.m); } catch { /* message illisible ignoré */ } };
+  }).catch(() => undefined);
+  return (m: Msg) => { if (relay) void fetch('/__relay', { method: 'POST', body: JSON.stringify({ from: id, m }) }).catch(() => undefined); else bc.postMessage(m); };
 }
