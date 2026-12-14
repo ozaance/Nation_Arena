@@ -1,3 +1,19 @@
+# État du projet — Mission 03
+
+Dernière mise à jour : 2026-12-14
+
+## Refonte graphique premium — premier aperçu en préparation
+
+- Branche isolée : `feature/visual-overhaul`, créée depuis le commit validé `c5c2eb7` dans le worktree de mission 03. Le worktree de la session précédente était propre et sa session n'était pas en cours d'exécution.
+- Périmètre du premier lot : personnages 3D stylisés procéduraux originaux (silhouettes, visages, quatre coiffures, variations de peau, maillots nationaux, gardiens et numéros), habillage du stade et du terrain, caméra de match plus proche et plus dynamique.
+- Aucune modification du moteur `src/engine/`, des règles sportives ou de la production. Les détails visuels secondaires sont masqués en qualité basse.
+- Aucun modèle externe n'a été importé : pas de licence tierce ni de service payant dans ce lot. Piste examinée pour la suite : [Kenney Mini Characters](https://kenney.nl/assets/mini-characters), annoncé CC0 ; [conditions générales Kenney](https://kenney.nl/support) indiquant l'usage commercial. Leur adéquation visuelle et leur coût de rendu restent à évaluer avant toute intégration.
+- Validation intermédiaire : `npm run build` réussi ; `npm test` : 9 tests actifs réussis, 1 test long ignoré. Le chunk `main` minifié est d'environ 617 kB (avertissement > 500 kB, contre ~613 kB avant refonte).
+- Contrôle visuel local : match 9:16 et pseudos visibles en qualité basse. Mesure indicative dans le navigateur intégré : ~60 FPS à 387×657 en qualité basse ; ~31 FPS lors d'un échantillon à 1080×1920 en qualité haute. Ces chiffres dépendent de la machine, du navigateur et du serveur de développement ; ils ne remplacent pas une validation sur matériel cible.
+- À faire avant validation : inspection finale après les derniers détails, commit, push de la branche, aperçu Vercel **Preview** uniquement et vérification de son URL. Ne pas fusionner avec `main` ni promouvoir en production.
+
+---
+
 # État du projet — Mission 02
 
 Dernière mise à jour : 2026-12-13
