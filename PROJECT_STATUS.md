@@ -1,6 +1,40 @@
+# Mission 03B — Premier personnage 3D : aperçu technique prêt pour validation artistique
+
+Dernière mise à jour : 2026-12-14. Branche `feature/visual-overhaul`, worktree isolé. Mission 03A validée par l’utilisateur ; **aucune modification de `main`, de la production ou du moteur de jeu**.
+
+## Livrables
+
+- Références officielles `NATIONS_ARENA_DESIGN_SYSTEM/VISUELS/01_PERSONNAGES/` relues. Recherche des voies gratuites, droits commerciaux/redistribution et interventions humaines documentée dans `docs/03B/RECHERCHE_ET_LICENCES.md`.
+- Premier personnage test : véritable GLB maillé/texturé/riggé « Footballer » par vinish.dev (**CC BY 4.0**, crédit conservé dans le GLB, la page et la documentation), 13 880 triangles source, 17 os, 3 clips natifs, 7 textures JPEG, 722 080 octets. Adaptation à l’exécution : tête cartoon agrandie, coiffure maillée, trois palettes de nation et numéro. **L’asset et les animations ne sont pas encore une sculpture/chorégraphie finale fidèle aux maquettes.**
+- Laboratoire `character.html` indépendant du match : rotation/zoom, angles prédéfinis, 11 commandes de mouvement, 1 ou 10 instances, qualité basse/haute/adaptative et métriques GPU. Attente/marche/course sont les trois clips GLB ; sprint adapté ; passe, frappe, célébration, glissade, arrêt, plongeon et trophée sont des prévisualisations procédurales à remplacer/retoucher avant intégration au match.
+- Cinq captures 1080×1920 : `docs/03B/captures/01-face.png`, `02-trois-quarts.png`, `03-profil.png`, `04-dos.png`, `05-dix-joueurs.png`. Tous les joueurs restent visibles en cadrage vertical ; **une seule identité visuelle a été produite**, avec couleurs de maillot d’essai, pas d’autres variantes de personnage.
+
+## Coût et performances mesurés
+
+MacBook Air 7,2, Intel HD Graphics 6000, Chromium intégré accéléré ; fenêtre visible, scène laboratoire 1080×1920 CSS, séquences de 6 s après chauffe, sans OBS. Ces mesures ne sont pas celles du match complet. Les fluctuations du navigateur rendent le benchmark indicatif.
+
+| Scène / qualité | Canvas interne | FPS moyen | p95 image | Triangles/image | Draw calls/image |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 personnage, haute native | 1080×1920 | ~60 | ~17,7 ms | 15 984 | 17 |
+| 10 personnages, haute native | 1080×1920 | 38,7 | 50,2 ms | 157 536 | 128 |
+| 10 personnages, basse | 756×1344 | 55,0 | 33,3 ms | 157 536 | 128 |
+| 10 personnages, adaptative stabilisée | 810×1440 (75 %) | 48,3 | 33,5 ms | 157 536 | 128 |
+
+Le modèle source pèse ~0,69 Mio sur disque, dont ~84 Kio de JPEG intégrés et ~612 Kio d’autres buffers (géométrie, squelette et animations). Estimation de décodage des textures source **~4,7 Mio RGBA avec mipmaps**, mutualisées entre instances ; elle n’inclut pas les textures d’os, les matériaux runtime, les framebuffers ni la mémoire réelle du pilote. Le compteur `renderer.info.memory` indique 18 allocations de texture GPU avec un joueur ; après trois bascules 1→10→1, il revient à 18, sans fuite constatée sur cet essai. La charge GPU reste principalement les 128 draw calls et le remplissage de 2,1 Mpx en haute qualité native.
+
+**Objectif 30 FPS :** dépassé en moyenne dans les trois modes à dix joueurs ; les p95 de 33,3–33,5 ms sont au seuil de 30 FPS et les rares images à 50 ms en qualité adaptative empêchent d’affirmer « 30 FPS strictement stables ». Mesurer 60 s avec OBS/LIVE Studio avant toute intégration au match.
+
+## Contrôles et limite artistique
+
+- `npm test` : 9 tests actifs réussis, 1 long ignoré ; `npm run build` : réussi, page `dist/character.html` présente. Avertissement de chunk Three >500 kB, pas une erreur. Aucun fichier `src/engine/` modifié.
+- Le rendu observé a un vrai corps skinné, mais **reste nettement moins riche que les maquettes approuvées** : visage encore peu expressif, coiffure à mieux intégrer, proportions/maillot et poses spécifiques à resculpter/retoucher. Ne pas le présenter comme « premium final » ni le substituer aux joueurs du match. Le guide de retouche Blender gratuite et les raisons de ne pas utiliser Meshy/Tripo/Mixamo ici figurent dans la recherche.
+- Arrêt au premier personnage pour validation artistique. Pas d’autre variante, pas de fusion `main`, pas de production, pas de service payant.
+
+---
+
 # Mission 03A — Diagnostic et optimisation des performances
 
-Dernière mise à jour : 2026-12-14. **03A terminée localement ; 03B non commencée, en attente de validation.**
+Dernière mise à jour : 2026-12-14. **03A terminée et validée ; 03B en cours sur la même branche.**
 
 ## Références et périmètre
 

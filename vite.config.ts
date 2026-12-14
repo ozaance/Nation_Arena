@@ -13,6 +13,6 @@ const relay = (): Plugin => ({
 
 export default defineConfig({
   plugins: [react(), relay()],
-  build: { rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html'), admin: resolve(import.meta.dirname, 'admin.html') } } },
+  build: { rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html'), admin: resolve(import.meta.dirname, 'admin.html'), character: resolve(import.meta.dirname, 'character.html') } } },
   test: { environment: 'node', testTimeout: 120000 },
 });
