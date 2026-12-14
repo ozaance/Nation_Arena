@@ -9,6 +9,12 @@ Dernière mise à jour : 2026-12-14. Branche `feature/visual-overhaul`, worktree
 - Laboratoire `character.html` indépendant du match : rotation/zoom, angles prédéfinis, 11 commandes de mouvement, 1 ou 10 instances, qualité basse/haute/adaptative et métriques GPU. Attente/marche/course sont les trois clips GLB ; sprint adapté ; passe, frappe, célébration, glissade, arrêt, plongeon et trophée sont des prévisualisations procédurales à remplacer/retoucher avant intégration au match.
 - Cinq captures 1080×1920 : `docs/03B/captures/01-face.png`, `02-trois-quarts.png`, `03-profil.png`, `04-dos.png`, `05-dix-joueurs.png`. Tous les joueurs restent visibles en cadrage vertical ; **une seule identité visuelle a été produite**, avec couleurs de maillot d’essai, pas d’autres variantes de personnage.
 
+## Aperçu Preview et branche
+
+- Commit du premier personnage : `1e677c6` poussé sur `origin/feature/visual-overhaul` ; worktree propre après push.
+- [Laboratoire interactif Preview](https://nation-arena-git-feature-visual-overhaul-ozaances-projects.vercel.app/character.html) : déploiement `dpl_3Q5fHdHjucYht5k22DBfVVPGEaMs` de ce commit à l’état `READY`. La page `character.html` et le GLB répondent HTTP 200. Alias de branche ; aucun déploiement de production déclenché.
+- Production vérifiée séparément dans Vercel : cible `production` toujours liée à `main` / `e9ba454`.
+
 ## Coût et performances mesurés
 
 MacBook Air 7,2, Intel HD Graphics 6000, Chromium intégré accéléré ; fenêtre visible, scène laboratoire 1080×1920 CSS, séquences de 6 s après chauffe, sans OBS. Ces mesures ne sont pas celles du match complet. Les fluctuations du navigateur rendent le benchmark indicatif.
