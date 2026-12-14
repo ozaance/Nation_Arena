@@ -123,6 +123,61 @@ Conditions officielles lues le 2026-12-14 :
 - **Captures de validation :** gardées privées dans `private-assets/captures-03bbis/`, car elles montrent le modèle.
 - **Hors périmètre :** pas d'intégration au match ni de mission 03C. Le décalque de numéro du laboratoire garde en cache une texture par valeur saisie, ce qui est acceptable pour un outil interne.
 
+## 7. Audit final avant clôture (2026-12-14)
+
+Captures (privées) : `private-assets/captures-03bbis/final/`.
+- `A-animations.png` : les 11 gestes et un gros plan de dos.
+- `B-personnalisation.png` : France n° 7 claire, Maroc n° 23 foncée, Côte d'Ivoire n° 9 mate, 10 joueurs.
+- Les images individuelles numérotées de 01 à 16.
+
+**Animations :** les 11 gestes sont procéduraux, aucun n'est un clip animé à la main.
+
+| Statut | Gestes | Constat |
+| --- | --- | --- |
+| Exploitables en prévisualisation de match | Attente, marche, course, sprint | Cycles lisibles, appuis au sol corrects, pas de glissement des pieds mesuré (pas de déplacement réel en laboratoire). |
+| Provisoires corrects | Passe, frappe, célébration, arrêt, plongeon, trophée | Poses claires mais mouvements simples : sans anticipation fine, contact ballon ni réception de saut. |
+| Provisoire à refaire | Glissade | La moins convaincante : chute vers l'arrière plutôt que glissade, et un pied passe sous le plan du sol de profil. |
+
+**Pour la version finale :** clips animés (Blender, ou retarget CC0 Quaternius) importés dans le GLB.
+
+**Défauts restants :**
+1. **Bosse de l'ancien écusson dans le dos**, modelée dans le maillage. Elle reste nettement visible de dos et en gros plan, quel que soit le kit. Correction dans Blender (aplanir).
+2. **Traînée verte sur l'avant-bras**, artefact de la texture d'origine. Elle est classée « vert kit » et change de couleur avec le kit. Correction : exclusion dans le masque ou retouche de la texture.
+3. **Motif sénégalais présent sur tous les kits :** l'écharpe diagonale et l'étoile du drapeau restent sur les maillots des autres nations, recolorées. Pour des maillots nationaux propres, il faut une texture de maillot neutre, ou un masque par zone.
+4. **Limites de recoloration :** short = couleur du maillot ; chaussures = couleurs du kit.
+5. **Déformations :** pas de rupture ni d'interpénétration majeure aux hanches, genoux, épaules et coudes sur les gestes testés. La coupe repose sur la paume ouverte, car les doigts ne se plient pas.
+
+**Poids :**
+
+| Fichier | Poids |
+| --- | ---: |
+| Original | 9 606 860 o (9,16 Mio) |
+| `senegal-hd.glb` | 2 134 804 o (−77,8 %) |
+| `senegal-match.glb` | 1 226 412 o (−87,2 %) |
+
+**Performances :** mesure du §4, déjà faite sur 10 nouveaux personnages animés en course, et non refaite. Le changement du geste trophée ne modifie ni la géométrie ni les appels de dessin. Résultat : ≈ 60 FPS, p95 17,7 ms, 18 draw calls, 150 296 triangles. Mesure faite dans le laboratoire seul, sans le match complet ni OBS.
+
+**Personnalisation, vérifiée en image :**
+- maillot (3 couleurs, 6 presets) ;
+- numéro (1 ou 2 chiffres, sur l'avant et l'arrière du short) ;
+- carnation (4 + l'originale).
+
+Coiffures : impossible sans découpe du maillage.
+
+**Test ignoré :** `tests/stability.test.ts`, la campagne de 5 000 matchs de la mission 02 (≈ 9 à 14 min), est désactivé volontairement (`it.skipIf(!process.env.RUN_STABILITY)`) pour garder `npm test` rapide. Pour le lancer : `RUN_STABILITY=1 npm test`. Il concerne le moteur, qui n'a pas été modifié par la mission 03B-bis.
+
+**Conditions d'exploitation, relues :**
+- **OpenAI**, pour la maquette source :
+  - [conditions UE](https://openai.com/policies/eu-terms-of-use), mises à jour le 16/01/2026 : « We hereby assign to you all our right, title, and interest, if any, in and to Output ». La sortie peut ne pas être unique.
+  - La version UE vise l'usage personnel. L'usage commercial relève de son avenant « Business Use », qui conserve la cession.
+  - Il est interdit de présenter une sortie comme créée par un humain.
+- **Higgsfield** (§4.4, 23/10/2026) :
+  - aucune revendication de propriété ni restriction de l'usage commercial ; les droits sur les sorties peuvent être cédés ou sous-licenciés ;
+  - aucune clause n'interdit de distribuer le fichier brut, par exemple un GLB dans un jeu web ;
+  - obligations : mention IA là où la loi l'exige, provenance conservée, arrêt d'usage si Higgsfield signale une contrefaçon (§6.6).
+- **Meshy** : son régime gratuit (CC BY) ne s'applique pas à une génération payée en crédits Higgsfield. Aucune des deux plateformes ne précise ce cas explicitement.
+- **Conclusion :** exploitation commerciale et redistribution compatibles avec les textes lus, sous réserve de la confirmation déclarée par l'utilisateur et d'une preuve conservée. Ceci n'est pas un avis juridique.
+
 ## Reprise par Codex
 
 1. Lire ce rapport et `PROJECT_STATUS.md`. Lancer `npm run dev` dans le worktree, puis ouvrir `/character.html`.
