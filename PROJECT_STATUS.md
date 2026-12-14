@@ -37,7 +37,7 @@ Dernière mise à jour : 2026-12-14. **03A terminée localement ; 03B non commen
 
 ## Suite
 
-Pousser 03A et vérifier un aperçu Vercel **Preview** uniquement. S'arrêter ensuite pour validation avant 03B (prototype GLB animé). Aucun service payant, aucune fusion avec `main`, aucune promotion en production.
+Lot 03A poussé au commit `13d5d45`. [Aperçu Vercel Preview de la branche](https://nation-arena-git-feature-visual-overhaul-ozaances-projects.vercel.app/) et régie `/admin.html` vérifiés `READY` et HTTP 200 ; alias de branche stable. Production contrôlée séparément : toujours `main` / `e9ba454`. **Arrêt pour validation avant 03B** (prototype GLB animé). Aucun service payant, aucune fusion avec `main`, aucune promotion en production.
 
 ---
 
