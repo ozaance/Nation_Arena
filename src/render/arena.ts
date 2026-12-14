@@ -31,6 +31,12 @@ export class Arena {
   private matGeo = new Map<string, THREE.MeshStandardMaterial>();
   private numberMats = new Map<number, THREE.MeshBasicMaterial>();
   private dummy = new THREE.Object3D();
+  private basePixelRatio = 1;
+  private perfStart = 0; private perfFrames = 0; private adaptiveStep = 0;
+  renderScale = 1;
+  get shadowsActive() { return this.renderer.shadowMap.enabled; }
+  get drawCalls() { return this.renderer.info.render.calls; }
+  get triangles() { return this.renderer.info.render.triangles; }
 
   constructor(private host: HTMLElement, private game: Game, public quality: Quality) {
     this.renderer = new THREE.WebGLRenderer({ antialias: quality !== 'low', powerPreference: 'high-performance', preserveDrawingBuffer: false });
@@ -53,7 +59,9 @@ export class Arena {
 
   setQuality(q: Quality) {
     this.quality = q;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, q === 'low' ? 0.8 : q === 'medium' ? 1.25 : 2));
+    this.basePixelRatio = Math.min(devicePixelRatio, q === 'low' ? 0.8 : q === 'medium' ? 1.25 : 2);
+    this.renderScale = 1; this.adaptiveStep = 0; this.perfStart = 0; this.perfFrames = 0;
+    this.renderer.setPixelRatio(this.basePixelRatio);
     this.renderer.shadowMap.enabled = q === 'high'; this.sun.castShadow = q === 'high';
     this.crowd.count = Math.floor(this.crowdN * (q === 'low' ? 0.4 : q === 'medium' ? 0.75 : 1));
     for (const rig of this.rigs) rig.details.visible = q !== 'low';
@@ -74,7 +82,7 @@ export class Arena {
   private buildLights() {
     this.scene.add(new THREE.HemisphereLight('#a8b8ff', '#20301a', 0.7));
     const s = (this.sun = new THREE.DirectionalLight('#fff4e0', 2.4)); s.position.set(-12, 34, 14);
-    s.shadow.mapSize.set(2048, 2048); Object.assign(s.shadow.camera, { left: -24, right: 24, top: 18, bottom: -18, near: 1, far: 80 }); s.shadow.bias = -0.0005;
+    s.shadow.mapSize.set(1024, 1024); Object.assign(s.shadow.camera, { left: -24, right: 24, top: 18, bottom: -18, near: 1, far: 80 }); s.shadow.bias = -0.0005;
     this.scene.add(s);
     const fill = new THREE.DirectionalLight('#9fc0ff', 0.8); fill.position.set(15, 20, -12); this.scene.add(fill);
     const glow = canvasTex(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,240,1)'); g.addColorStop(0.25, 'rgba(255,240,200,.5)'); g.addColorStop(1, 'rgba(255,240,200,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
@@ -399,6 +407,30 @@ export class Arena {
     for (const t of this.boardsTex) t.offset.x = (this.t * 0.05) % 1;
     this.excitement = Math.max(0.15, this.excitement - dt * 0.12);
     this.renderer.render(this.scene, this.camera); this.labels.render(this.scene, this.camera);
+    this.governPerformance();
+  }
+
+  private governPerformance() {
+    // Mesure en temps réel (pas le dt plafonné du moteur). Repli monotone : aucun va-et-vient visuel.
+    if (document.hidden || this.game.phase !== 'match') { this.perfStart = 0; this.perfFrames = 0; return; }
+    const now = performance.now();
+    if (!this.perfStart) this.perfStart = now;
+    this.perfFrames++;
+    const elapsed = now - this.perfStart;
+    if (elapsed < 4500) return;
+    const fps = this.perfFrames * 1000 / elapsed;
+    this.perfStart = now; this.perfFrames = 0;
+    if (fps >= (this.quality === 'high' ? 29 : 28)) return;
+    if (this.quality === 'high' && this.adaptiveStep === 0) {
+      // Les ombres de contact peintes sont déjà présentes sous chaque joueur.
+      this.renderer.shadowMap.enabled = false; this.sun.castShadow = false;
+      this.adaptiveStep = 1;
+    } else if (this.renderScale > 0.64) {
+      this.renderScale = this.renderScale === 1 ? 0.8 : 0.64;
+      this.renderer.setPixelRatio(this.basePixelRatio * this.renderScale);
+      this.resize();
+      this.adaptiveStep++;
+    }
   }
 
   private apply(s: Snap, dt: number) {

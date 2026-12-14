@@ -4,7 +4,7 @@ import { NATIONS, DEFAULT_NATIONS, nationById } from '../engine/nations';
 import { SimulatedLive, type LiveHandlers } from '../adapters/live';
 import { Flag, Logo } from './common';
 
-type Status = { phase: string; paused: boolean; fps: number; frameMs: number; label: string; teams?: [string, string]; score?: [number, number]; time: number; users: number; onPitch: string[]; quality: string; cfg: { nations: string[]; regSeconds: number } };
+type Status = { phase: string; paused: boolean; fps: number; frameMs: number; label: string; teams?: [string, string]; score?: [number, number]; time: number; users: number; onPitch: string[]; quality: string; renderScale?: number; shadows?: boolean; drawCalls?: number; triangles?: number; cfg: { nations: string[]; regSeconds: number } };
 
 export function Admin() {
   const [st, setSt] = useState<Status | null>(null); const [seen, setSeen] = useState(0); const [, tick] = useState(0);
@@ -45,7 +45,7 @@ export function Admin() {
             <dt>Phase</dt><dd>{st.phase}{st.paused ? ' (pause)' : ''}</dd>
             <dt>Match</dt><dd>{st.teams ? `${st.label} · ${nationById(st.teams[0]).code} ${st.score?.[0] ?? 0} – ${st.score?.[1] ?? 0} ${nationById(st.teams[1]).code} · ${st.time}s` : '—'}</dd>
             <dt>Participants</dt><dd>{st.users} inscrits · {st.onPitch.length} sur le terrain</dd>
-            <dt>Performance</dt><dd className={st.fps < 45 ? 'warn' : ''}>{st.fps} FPS · {st.frameMs} ms/frame · qualité {st.quality}</dd>
+            <dt>Performance</dt><dd className={st.fps < 45 ? 'warn' : ''}>{st.fps} FPS · {st.frameMs} ms/frame · qualité {st.quality} · rendu {Math.round((st.renderScale ?? 1) * 100)} % · ombres {st.shadows ? 'oui' : 'non'} · {st.drawCalls ?? 0} appels GPU</dd>
           </dl> : <p>En attente…</p>}
         </section>
         <section><h2>Tournoi</h2>

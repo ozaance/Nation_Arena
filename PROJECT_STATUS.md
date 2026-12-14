@@ -1,3 +1,46 @@
+# Mission 03A — Diagnostic et optimisation des performances
+
+Dernière mise à jour : 2026-12-14. **03A terminée localement ; 03B non commencée, en attente de validation.**
+
+## Références et périmètre
+
+- Branche `feature/visual-overhaul` dérivée de `c5c2eb7`, worktree isolé. `main` et la production restent hors périmètre.
+- `NATIONS_ARENA_DESIGN_SYSTEM/` (21 fichiers, ~22 Mo) copié à l'identique depuis le dossier local racine et examiné intégralement : sept documents Markdown et quatorze images. Les maquettes sont des concepts validés, **pas** des assets 3D exploitables. `PROMPT_CODEX.md` limite ce lot à 03A.
+- Machine de mesure : MacBook Air 7,2, Intel Core i5 bicœur 1,8 GHz, Intel HD Graphics 6000, 8 Go de RAM ; Chromium intégré, WebGL ANGLE/OpenGL 4.1 avec accélération matérielle détectée.
+- Protocole comparatif : même navigateur et machine, viewport 1080×1920, DPR 1, match autonome 5v5 via `?q=low|high&reg=3&sim=20`, séquences de 6 s avec fenêtre visible. Résolution interne et nombre d'images mesurés dans la page. Équipes et phases de jeu non déterministes : comparaison indicative, pas un benchmark reproductible à la frame près. Pas de capture OBS pendant ces mesures.
+
+## Mesures comparatives (match, avant correction 03A)
+
+| Version / qualité | Canvas interne | FPS moyen | p95 frame | p99 frame | Appels GPU/frame* |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mission 02 `c5c2eb7` / basse | 864×1536 | 46,2 | 33,9 ms | 66,9 ms | ~308 |
+| Mission 03 `3819169` / basse | 864×1536 | 51,8 | 33,5 ms | 34,2 ms | ~294 |
+| Mission 02 `c5c2eb7` / haute | 1080×1920 | 28,2 | 50,4 ms | 67,2 ms | ~503 |
+| Mission 03 `3819169` / haute | 1080×1920 | 25,5 | 50,6 ms | 51,0 ms | ~539 |
+
+*Appels WebGL instrumentés sur une fenêtre distincte de 2,5 s ; varient selon le cadrage et la phase. Les mesures de mémoire JS ont été écartées de la comparaison, car la navigation répétée dans le même onglet et la collecte non maîtrisée les rendent peu fiables. Pas de mesure GPU temporelle fiable disponible dans ce protocole. Aucun post-traitement plein écran identifié dans le rendu.
+
+**Diagnostic :** les 5 FPS signalés précédemment ne sont pas reproduits ici et ne prouvent donc pas une régression. La qualité haute reste coûteuse sur Intel HD 6000 : ~2,1 Mpx rendus, antialiasing, ombres 2048² avant 03A et ~539 appels WebGL/frame. La qualité basse est déjà au-dessus de la cible de 30 FPS. Un contexte OBS, une résolution/DPR différente, un navigateur non accéléré ou une phase de démarrage peut expliquer un écart important ; aucune cause unique n'est démontrée.
+
+## Corrections 03A et résultat
+
+- Ombres haute qualité : carte réduite de 2048² à 1024². Repli automatique **uniquement si le FPS réel reste sous 29–28 pendant 4,5 s de match visible** : en qualité haute, désactivation des ombres dynamiques (ombres de contact déjà dessinées), puis réduction monotone du pixel ratio à 80 % et 64 % si nécessaire. Pour les qualités moyenne/basse, la réduction du pixel ratio n'intervient qu'en cas de sous-performance persistante. Un changement manuel de qualité réinitialise le repli.
+- Régie : affiche qualité demandée, échelle réelle de rendu, état des ombres et appels GPU. Le moteur, les scores et les commandes ne changent pas.
+- Après correction, même Mac et viewport : qualité basse **49,8 FPS**, p95 **33,6 ms**, canvas 864×1536 ; haute après repli stabilisé **40,1 FPS**, p95 **34,5 ms**, canvas 864×1536. Une fenêtre haute pendant l'adaptation a donné 36,0 FPS. Ces chiffres ne garantissent pas 30 FPS avec OBS ni sur toutes les phases.
+- `npm test` : **9 tests actifs réussis, 1 test long ignoré**. `npm run build` : **réussi** ; avertissement inchangé de chunk principal >500 kB (~619 kB). Aucun fichier `src/engine/` modifié.
+
+## Vérification OBS à faire sur le Mac cible
+
+1. Lancer la branche en local (`npm run dev`) ; ouvrir la diffusion en 1080×1920 avec `?q=low&reg=3&sim=20` et la régie `/admin.html` dans le même environnement de navigateur. En Preview statique, la régie ne communique qu'entre onglets d'un même navigateur (`BroadcastChannel`).
+2. Activer la capture OBS/LIVE Studio habituelle, garder la source visible, attendre la fin du chargement, puis noter pendant au moins 60 s de match : FPS et ms/frame de la régie, rendu %, ombres, résolution de la source, DPR/zoom du navigateur, paramètres de capture et charge CPU/GPU. Refaire la même mesure sur `c5c2eb7`.
+3. Vérifier également but, tirs au but et victoire. Si la qualité basse descend durablement sous 30 FPS, relever le contexte précis et ne pas déclarer prêt pour le live.
+
+## Suite
+
+Pousser 03A et vérifier un aperçu Vercel **Preview** uniquement. S'arrêter ensuite pour validation avant 03B (prototype GLB animé). Aucun service payant, aucune fusion avec `main`, aucune promotion en production.
+
+---
+
 # État du projet — Mission 03
 
 Dernière mise à jour : 2026-12-14

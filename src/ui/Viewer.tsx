@@ -88,7 +88,7 @@ export function Viewer() {
     }, 100);
     const stT = setInterval(() => {
       const m = game.match;
-      send({ t: 'status', s: { phase: game.phase, paused: game.paused, fps: Math.round(fps), frameMs: +frameMs.toFixed(2), label: game.tournament?.current() ? game.tournament.label() : '', teams: game.teams, score: m?.score, time: m ? Math.round(m.time) : 0, users: game.roster.users.size, onPitch: m ? m.p.filter((p) => !p.bot).map((p) => p.userId) : [], quality: arena.quality, cfg: game.cfg } });
+      send({ t: 'status', s: { phase: game.phase, paused: game.paused, fps: Math.round(fps), frameMs: +frameMs.toFixed(2), label: game.tournament?.current() ? game.tournament.label() : '', teams: game.teams, score: m?.score, time: m ? Math.round(m.time) : 0, users: game.roster.users.size, onPitch: m ? m.p.filter((p) => !p.bot).map((p) => p.userId) : [], quality: arena.quality, renderScale: arena.renderScale, shadows: arena.shadowsActive, drawCalls: arena.drawCalls, triangles: arena.triangles, cfg: game.cfg } });
       while (logs.length) { const l = logs.shift()!; send({ t: 'log', ...l }); }
     }, 500);
     if (params.get('reg')) game.cfg.regSeconds = +params.get('reg')!;
