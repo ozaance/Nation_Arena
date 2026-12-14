@@ -5,6 +5,10 @@ export interface Nation {
   /** bandes de couleurs simplifiées (pas de drapeau officiel reproduit) */
   stripes: string[]; dir: 'v' | 'h';
   aliases: string[]; flag: string;
+  /** surnom utilisé par le commentateur (« les Léopards ») */
+  nick?: string;
+  /** mots qui désignent un autre pays malgré un alias commun (ex. « Congo Brazzaville ») */
+  not?: string[];
 }
 const n = (id: string, name: string, code: string, kit: [string, string, string], stripes: string[], dir: 'v' | 'h', flag: string, aliases: string[] = []): Nation =>
   ({ id, name, code, kit, stripes, dir, flag, aliases: [name, code, ...aliases] });
@@ -26,8 +30,15 @@ export const NATIONS: Nation[] = [
   n('nga', 'Nigeria', 'NGA', ['#0f8a3c', '#ffffff', '#0f8a3c'], ['#0f8a3c', '#ffffff', '#0f8a3c'], 'v', '🇳🇬', ['naija']),
   n('jpn', 'Japon', 'JPN', ['#1b2f7a', '#ffffff', '#1b2f7a'], ['#ffffff', '#bc002d', '#ffffff'], 'v', '🇯🇵', ['japan']),
   n('mex', 'Mexique', 'MEX', ['#0f6b3a', '#ffffff', '#c8102e'], ['#0f6b3a', '#ffffff', '#c8102e'], 'v', '🇲🇽', ['mexico']),
+  // 04A-BIS : République démocratique du Congo (ISO 3166 : CD / COD), surnom « les Léopards ».
+  { ...n('cod', 'RD Congo', 'COD', ['#1e8fe1', '#ce1021', '#1e8fe1'], ['#007fff', '#f7d618', '#ce1021'], 'h', '🇨🇩',
+    ['rdc', 'drc', 'rd congo', 'congo', 'congo kinshasa', 'congo-kinshasa', 'republique democratique du congo', 'democratic republic of the congo', 'dr congo', 'leopards']),
+    nick: 'les Léopards', not: ['brazzaville'] },
 ];
+/** Les huit nations historiques du tournoi. */
 export const DEFAULT_NATIONS = ['fra', 'bra', 'arg', 'mar', 'sen', 'esp', 'por', 'alg'];
+/** 04A-BIS : réserve par défaut de neuf nations ; chaque tournoi en prend huit, à tour de rôle (voir rotation.ts). */
+export const DEFAULT_POOL = [...DEFAULT_NATIONS, 'cod'];
 export const nationById = (id: string) => NATIONS.find((x) => x.id === id)!;
 
 export const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’`]/g, "'").trim();
@@ -38,7 +49,8 @@ export function findNation(text: string, allowed?: string[]): Nation | undefined
   for (const nat of NATIONS) {
     if (allowed && !allowed.includes(nat.id)) continue;
     if (text.includes(nat.flag)) return nat;
-    if (nat.aliases.some((a) => t.includes(` ${norm(a)} `))) return nat;
+    if (nat.not?.some((w) => t.includes(` ${norm(w)} `))) continue;
+    if (nat.aliases.some((a) => t.includes(` ${norm(a).replace(/-/g, ' ')} `))) return nat;
   }
   return undefined;
 }

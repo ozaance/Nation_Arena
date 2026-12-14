@@ -27,6 +27,8 @@ export const KITS: Record<string, [Kit, Kit]> = {
   nga: [k('#0f8a3c', '#ffffff', '#0f8a3c', '#0f8a3c'), k('#ffffff', '#0f8a3c', '#ffffff', '#ffffff')],
   jpn: [k('#1b2f7a', '#ffffff', '#1b2f7a', '#1b2f7a'), k('#ffffff', '#bc002d', '#ffffff', '#ffffff')],
   mex: [k('#0f6b3a', '#ffffff', '#ffffff', '#c8102e'), k('#ffffff', '#0f6b3a', '#0f6b3a', '#ffffff')],
+  // 04A-BIS : RD Congo — bleu ciel liseré rouge et jaune (couleurs du drapeau) ; extérieur rouge à bande jaune.
+  cod: [k('#1e8fe1', '#f7d618', '#1e8fe1', '#ce1021', '#ce1021'), k('#ce1021', '#f7d618', '#1e8fe1', '#ce1021')],
 };
 /** Tenues de gardien : couleurs vives absentes des maillots de champ. */
 export const KEEPER_COLOURS = ['#c6ff2a', '#ff6a1a', '#00c2c7', '#ff2d95', '#8a4dff', '#ffd400', '#1a1a1a'];

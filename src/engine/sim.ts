@@ -1,5 +1,6 @@
 import { RNG } from './rng';
 import type { Slot } from './roster';
+import { BoostBook, EFFECT, type ActiveBoost } from './boosts';
 
 /** Terrain arcade 5v5 (mètres). x = longueur, z = largeur. L'équipe 0 attaque vers +x. */
 export const F = { hl: 17, hw: 10.5, ghw: 2.6, gh: 2.1, R: 0.11, spot: 5.5, boxD: 5, boxHW: 6 };
@@ -26,6 +27,7 @@ export type MatchEvents = {
   cmd: { userId: string; cmd: 'shot' | 'pass' | 'sprint'; ok: boolean; pid: number };
   penalties: Record<string, never>; penalty: { team: number; pid: number; scored: boolean; tally: [number, number] };
   end: { score: [number, number]; pens?: [number, number]; winner: 0 | 1 | -1 };
+  boostEnd: { boost: ActiveBoost };
 };
 type Emit = <K extends keyof MatchEvents>(t: K, d: MatchEvents[K]) => void;
 
@@ -42,6 +44,8 @@ export class Match {
   time = 0; phase: Phase = 'kickoff'; phaseT = 0; tick = 0;
   kickTeam: 0 | 1 = 0; pen: Pen | null = null; result: MatchEvents['end'] | null = null;
   lastGoal: MatchEvents['goal'] | null = null;
+  /** 04A-BIS : bonus des cadeaux (aucun effet tant qu'aucun bonus n'est actif : le moteur reste identique). */
+  boosts = new BoostBook();
   private stillT = 0; private lastDribble = 0;
 
   constructor(lineups: [Slot[], Slot[]], public rng = new RNG(), private emit: Emit = () => {}, public knockout = true, public duration = MATCH_SECONDS) {
@@ -55,6 +59,9 @@ export class Match {
   }
 
   sgn(team: number) { return team === 0 ? 1 : -1; }
+  /** Temps de jeu effectif écoulé (s), utilisé par les bonus (les pauses ne consomment pas leur durée). */
+  playClock = 0;
+  private tickBoosts(dt: number) { this.playClock += dt; for (const b of this.boosts.tick(dt)) this.emit('boostEnd', { boost: b }); }
   playerOf(userId: string) { return this.p.find((q) => q.userId === userId); }
 
   /** Commande spectateur : respecte le contexte du match. */
@@ -100,7 +107,7 @@ export class Match {
         break;
       }
       case 'play': {
-        this.time += dt;
+        this.time += dt; this.tickBoosts(dt);
         this.ai(dt);
         this.integrate(dt);
         this.contacts();
@@ -111,7 +118,7 @@ export class Match {
         break;
       }
       case 'goal': this.celebrate(dt); this.integrate(dt); this.physics(dt); if (this.phaseT > 5.5) { this.resetKickoff(); } break;
-      case 'penalties': this.penStep(dt); break;
+      case 'penalties': this.tickBoosts(dt); this.penStep(dt); break;
       case 'end': for (const q of this.p) this.moveTo(q, q.x, q.z, 0, dt); this.integrate(dt); break;
     }
   }
@@ -218,13 +225,18 @@ export class Match {
   private shoot(q: Player, goalX = this.sgn(q.team) * F.hl, pen = false) {
     const b = this.ball; const d = hyp(goalX - b.x, b.z); const press = pen ? 9 : this.nearestOpp(q)!.d;
     const aimZ = (this.rng.next() < 0.5 ? -1 : 1) * F.ghw * (0.3 + this.rng.next() * 0.6);
-    const err = (pen ? 0.45 : 0.3 + d * 0.06) + (press < 1.2 ? 0.6 : 0);
+    let err = (pen ? 0.45 : 0.3 + d * 0.06) + (press < 1.2 ? 0.6 : 0);
+    const sb = this.boosts.mods[q.team].shoot; if (sb) err *= 1 - sb * EFFECT.shootErr; // SHOOT BOOST : tir plus précis
     const tz = aimZ + this.rng.gauss() * err;
-    const speed = pen ? this.rng.range(17, 22) : this.rng.range(16, 23);
+    let speed = pen ? this.rng.range(17, 22) : this.rng.range(16, 23);
+    if (sb) speed *= 1 + sb * EFFECT.shootPower; // SHOOT BOOST : frappe plus puissante
     const t = d / (speed * 0.9); const h = clamp(this.rng.next() * 1.7 + this.rng.gauss() * err * 0.5, 0, 3);
     this.kick(q, goalX, tz, speed, (h - F.R) / t + 4.9 * t);
     b.shot = { team: q.team, pid: q.i };
-    for (const g of this.p) if (g.role === 0 && g.team !== q.team) { g.react = 0.1 + this.rng.next() * 0.2; g.dive = 0; }
+    for (const g of this.p) if (g.role === 0 && g.team !== q.team) {
+      g.react = 0.1 + this.rng.next() * 0.2; g.dive = 0;
+      const kb = this.boosts.mods[g.team].keeper; if (kb) g.react *= 1 - kb * EFFECT.keeperReact; // KEEPER BOOST : réaction plus rapide
+    }
     if (!pen) this.emit('shot', { pid: q.i, team: q.team, dist: d });
   }
 
@@ -270,10 +282,11 @@ export class Match {
   private gkSave(q: Player): boolean {
     const b = this.ball;
     if (b.owner >= 0 || !b.shot || b.shot.team === q.team || q.noPick > 0) return false;
-    const reach = q.dive ? 1.15 : 0.8;
+    let reach = q.dive ? 1.15 : 0.8, sweetR = 0.6;
+    const kb = this.boosts.mods[q.team].keeper; if (kb) { reach *= 1 + kb * EFFECT.keeperReach; sweetR *= 1 + kb * EFFECT.keeperReach; } // KEEPER BOOST : portée
     if (hyp(b.x - q.x, b.z - q.z) < reach && b.y < 2.3) {
       const sp = hyp(b.vx, b.vz); const shooter = b.shot.pid;
-      const sweet = hyp(b.x - q.x, b.z - q.z) < 0.6;
+      const sweet = hyp(b.x - q.x, b.z - q.z) < sweetR;
       if (sweet && (sp < 17 || this.rng.next() < 0.5)) { this.take(q); this.emit('save', { pid: q.i, shooter, catch: true }); }
       else {
         const s = this.sgn(q.team);
@@ -287,6 +300,7 @@ export class Match {
 
   private moveTo(q: Player, tx: number, tz: number, spd: number, dt: number, acc = 24) {
     const mult = q.sprintT > 0 ? 1.35 : 1; spd *= mult;
+    const vb = this.boosts.mods[q.team].speed; if (vb) spd *= 1 + vb * EFFECT.speed; // SPEED BOOST
     const dx = tx - q.x, dz = tz - q.z, d = hyp(dx, dz);
     const want = d < 0.05 ? 0 : Math.min(spd, d * 2.5);
     const dvx = (d ? (dx / d) * want : 0) - q.vx, dvz = (d ? (dz / d) * want : 0) - q.vz; const dv = hyp(dvx, dvz); const m = Math.min(1, (acc * dt) / (dv || 1));
@@ -316,7 +330,11 @@ export class Match {
       for (const q of this.p) {
         if (q.team === o.team || q.tackleCd > 0 || o.protect > 0 || hyp(q.x - o.x, q.z - o.z) > 1.05) continue;
         q.tackleCd = 0.45;
-        if (this.rng.next() < (o.sprintT > 0 ? 0.22 : 0.32)) {
+        let pT = o.sprintT > 0 ? 0.22 : 0.32;
+        const ab = this.boosts.mods[o.team].attack, db = this.boosts.mods[q.team].defense;
+        if (ab) pT *= 1 - ab * EFFECT.attackTackle; // ATTACK BOOST : le porteur résiste mieux aux tacles
+        if (db) pT *= 1 + db * EFFECT.defenseTackle; // DEFENSE BOOST : tacles plus efficaces
+        if (this.rng.next() < pT) {
           o.noPick = 0.6; this.emit('tackle', { pid: q.i, victim: o.i });
           if (this.rng.next() < 0.6) this.take(q);
           else { b.owner = -1; b.lastTouch = q.i; b.vx = (b.x - q.x) * 6 + (this.rng.next() - 0.5) * 3; b.vz = (b.z - q.z) * 6 + (this.rng.next() - 0.5) * 3; }
@@ -329,7 +347,10 @@ export class Match {
     const sp = hyp(b.vx, b.vz); let best: Player | null = null, bd = 9;
     for (const q of this.p) {
       if (q.noPick > 0) continue; const d = hyp(q.x - b.x, q.z - b.z);
-      if (d < (q.role === 0 ? 0.9 : 0.65) && d < bd) { best = q; bd = d; }
+      let r = q.role === 0 ? 0.9 : 0.65;
+      const ib = this.boosts.mods[q.team].defense; // DEFENSE BOOST : interceptions (ballon venant de l'adversaire)
+      if (ib && q.role !== 0 && b.lastTouch >= 0 && this.p[b.lastTouch].team !== q.team) r *= 1 + ib * EFFECT.defenseReach;
+      if (d < r && d < bd) { best = q; bd = d; }
     }
     if (!best) return;
     if (best.role === 0 && b.shot) return; // géré par gkSave
@@ -426,6 +447,7 @@ export class Match {
       if (pen.t > 1.8) {
         this.shoot(shooter, gx, true);
         const r = this.rng.next(); pen.gkSide = r < 0.38 ? -1.7 : r < 0.76 ? 1.7 : 0; gk.react = 0.12;
+        const kb = this.boosts.mods[gk.team].keeper; if (kb) gk.react *= 1 - kb * EFFECT.keeperReact;
         pen.stage = 'run'; pen.t = 0; pen.result = null;
       }
       return;

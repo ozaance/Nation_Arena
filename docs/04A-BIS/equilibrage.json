@@ -1,0 +1,387 @@
+{
+ "limits": {
+  "minIntensity": 0.05,
+  "maxIntensity": 0.15,
+  "minDuration": 5,
+  "maxDuration": 15,
+  "statCap": 0.15,
+  "teamCap": 0.2,
+  "maxActive": 3,
+  "superShare": 0.4,
+  "userCooldown": 10,
+  "teamWindow": 10,
+  "teamPerWindow": 4
+ },
+ "effect": {
+  "speed": 1,
+  "shootErr": 3,
+  "shootPower": 1,
+  "attackTackle": 3,
+  "defenseTackle": 2,
+  "defenseReach": 1,
+  "keeperReach": 1.5,
+  "keeperReact": 2
+ },
+ "scenarios": {
+  "base": {
+   "matches": 800,
+   "winA": 47.6,
+   "ci95": 3.5,
+   "pens": 25.8,
+   "goals": [
+    1.61,
+    1.62
+   ],
+   "shots": [
+    6.7,
+    7.27
+   ],
+   "conv": [
+    24,
+    22.2
+   ],
+   "saves": [
+    4.52,
+    4.29
+   ],
+   "tackles": [
+    6.23,
+    5.94
+   ],
+   "intercepts": [
+    5.43,
+    6.06
+   ],
+   "passes": [
+    28.64,
+    28.76
+   ],
+   "boostsPerMatch": 0,
+   "ms": 40670
+  },
+  "speed": {
+   "matches": 800,
+   "winA": 54.9,
+   "ci95": 3.4,
+   "pens": 25,
+   "goals": [
+    1.73,
+    1.47
+   ],
+   "shots": [
+    7.23,
+    6.96
+   ],
+   "conv": [
+    23.9,
+    21.2
+   ],
+   "saves": [
+    4.3,
+    4.57
+   ],
+   "tackles": [
+    6.3,
+    5.28
+   ],
+   "intercepts": [
+    5.42,
+    5.99
+   ],
+   "passes": [
+    29.25,
+    28.49
+   ],
+   "boostsPerMatch": 5,
+   "ms": 45369
+  },
+  "shoot": {
+   "matches": 800,
+   "winA": 55.5,
+   "ci95": 3.4,
+   "pens": 24.3,
+   "goals": [
+    1.79,
+    1.57
+   ],
+   "shots": [
+    6.94,
+    7.13
+   ],
+   "conv": [
+    25.9,
+    22
+   ],
+   "saves": [
+    4.42,
+    4.38
+   ],
+   "tackles": [
+    6.26,
+    5.72
+   ],
+   "intercepts": [
+    5.52,
+    5.99
+   ],
+   "passes": [
+    28.64,
+    28.88
+   ],
+   "boostsPerMatch": 5,
+   "ms": 34683
+  },
+  "attack": {
+   "matches": 800,
+   "winA": 54.8,
+   "ci95": 3.4,
+   "pens": 25.6,
+   "goals": [
+    1.73,
+    1.52
+   ],
+   "shots": [
+    7.11,
+    7
+   ],
+   "conv": [
+    24.3,
+    21.8
+   ],
+   "saves": [
+    4.34,
+    4.51
+   ],
+   "tackles": [
+    6.18,
+    4.86
+   ],
+   "intercepts": [
+    5.31,
+    6.26
+   ],
+   "passes": [
+    29.11,
+    28.37
+   ],
+   "boostsPerMatch": 5,
+   "ms": 33814
+  },
+  "defense": {
+   "matches": 800,
+   "winA": 52.8,
+   "ci95": 3.5,
+   "pens": 22.5,
+   "goals": [
+    1.75,
+    1.52
+   ],
+   "shots": [
+    7.26,
+    6.77
+   ],
+   "conv": [
+    24.2,
+    22.5
+   ],
+   "saves": [
+    4.1,
+    4.54
+   ],
+   "tackles": [
+    6.78,
+    5.86
+   ],
+   "intercepts": [
+    5.71,
+    6.19
+   ],
+   "passes": [
+    29.29,
+    28.34
+   ],
+   "boostsPerMatch": 5,
+   "ms": 33821
+  },
+  "keeper": {
+   "matches": 800,
+   "winA": 56.1,
+   "ci95": 3.4,
+   "pens": 24,
+   "goals": [
+    1.65,
+    1.32
+   ],
+   "shots": [
+    6.85,
+    7.28
+   ],
+   "conv": [
+    24.1,
+    18.1
+   ],
+   "saves": [
+    4.83,
+    4.31
+   ],
+   "tackles": [
+    6.11,
+    5.74
+   ],
+   "intercepts": [
+    5.42,
+    6.06
+   ],
+   "passes": [
+    28.83,
+    28.44
+   ],
+   "boostsPerMatch": 5,
+   "ms": 33472
+  },
+  "super": {
+   "matches": 800,
+   "winA": 63.2,
+   "ci95": 3.3,
+   "pens": 21.4,
+   "goals": [
+    1.88,
+    1.36
+   ],
+   "shots": [
+    7.41,
+    6.91
+   ],
+   "conv": [
+    25.4,
+    19.7
+   ],
+   "saves": [
+    4.38,
+    4.45
+   ],
+   "tackles": [
+    6.37,
+    5.2
+   ],
+   "intercepts": [
+    5.62,
+    6.07
+   ],
+   "passes": [
+    29.33,
+    28.31
+   ],
+   "boostsPerMatch": 5,
+   "ms": 34359
+  },
+  "intensif": {
+   "matches": 800,
+   "winA": 66.8,
+   "ci95": 3.3,
+   "pens": 23,
+   "goals": [
+    1.95,
+    1.28
+   ],
+   "shots": [
+    7.53,
+    6.63
+   ],
+   "conv": [
+    26,
+    19.3
+   ],
+   "saves": [
+    4.23,
+    4.54
+   ],
+   "tackles": [
+    6.62,
+    4.87
+   ],
+   "intercepts": [
+    5.56,
+    6.26
+   ],
+   "passes": [
+    29.98,
+    27.89
+   ],
+   "boostsPerMatch": 34,
+   "ms": 35954
+  },
+  "maximum": {
+   "matches": 800,
+   "winA": 65.9,
+   "ci95": 3.3,
+   "pens": 22.9,
+   "goals": [
+    2.06,
+    1.29
+   ],
+   "shots": [
+    7.53,
+    6.71
+   ],
+   "conv": [
+    27.3,
+    19.3
+   ],
+   "saves": [
+    4.25,
+    4.61
+   ],
+   "tackles": [
+    6.48,
+    4.9
+   ],
+   "intercepts": [
+    5.52,
+    6.13
+   ],
+   "passes": [
+    29.91,
+    28.32
+   ],
+   "boostsPerMatch": 36,
+   "ms": 35289
+  },
+  "symetrique": {
+   "matches": 800,
+   "winA": 48.5,
+   "ci95": 3.5,
+   "pens": 23.5,
+   "goals": [
+    1.64,
+    1.69
+   ],
+   "shots": [
+    7.24,
+    7.46
+   ],
+   "conv": [
+    22.6,
+    22.7
+   ],
+   "saves": [
+    4.66,
+    4.63
+   ],
+   "tackles": [
+    5.49,
+    5.17
+   ],
+   "intercepts": [
+    5.73,
+    6.31
+   ],
+   "passes": [
+    28.82,
+    29.16
+   ],
+   "boostsPerMatch": 68,
+   "ms": 35937
+  }
+ }
+}

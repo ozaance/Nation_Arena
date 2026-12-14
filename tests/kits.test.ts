@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_NATIONS } from '../src/engine/nations';
+import { DEFAULT_POOL } from '../src/engine/nations';
 import { chooseKits, deltaE } from '../src/render/kits';
 
-// 03C-bis : les 28 confrontations des huit nations du tournoi doivent être lisibles, gardiens compris.
+// 03C-bis puis 04A-BIS : les 36 confrontations des neuf nations (RDC comprise) doivent être lisibles, gardiens compris.
 const pairs: [string, string][] = [];
-DEFAULT_NATIONS.forEach((a, i) => DEFAULT_NATIONS.slice(i + 1).forEach((b) => pairs.push([a, b])));
+DEFAULT_POOL.forEach((a, i) => DEFAULT_POOL.slice(i + 1).forEach((b) => pairs.push([a, b])));
 
 describe('tenues contrastées', () => {
-  it('couvre 28 confrontations', () => expect(pairs.length).toBe(28));
+  it('couvre 36 confrontations', () => expect(pairs.length).toBe(36));
   it.each(pairs)('%s / %s : maillots et gardiens distincts', (a, b) => {
     for (const [x, y] of [[a, b], [b, a]]) {
       const m = chooseKits(x, y);

@@ -51,6 +51,7 @@ body.diffusion, body.diffusion * { cursor: none !important; } /* 04A : aucun cur
 
 .banner { position: absolute; top: 34%; left: 0; right: 0; display: grid; justify-items: center; animation: pop 4s ease both; }
 .banner b { font-size: 19cqw; font-weight: 700; line-height: .95; letter-spacing: .04em; background: linear-gradient(180deg, #fff 30%, var(--gold2)); -webkit-background-clip: text; color: transparent; filter: drop-shadow(0 .8cqw 0 var(--c)) drop-shadow(0 0 3cqw rgba(0,0,0,.8)); }
+.banner.sm { top: 52%; } .banner.sm b { font-size: 10.5cqw; } /* 04A-BIS : titres de bonus (« SUPER BOOST ») */
 .banner span { margin-top: 1.5cqw; font-size: 4.4cqw; font-weight: 600; background: var(--ink); border-left: 1.2cqw solid var(--c); padding: .2em .8em; letter-spacing: .04em; }
 @keyframes pop { 0% { transform: scale(.4); opacity: 0; } 8% { transform: scale(1.08); opacity: 1; } 14% { transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(-3cqw); } }
 
@@ -107,3 +108,18 @@ details { display: grid; gap: 8px; } details input { width: 100%; margin-top: 6p
 .nats label { background: #0b0c10; border: 1px solid #23262f; padding: 6px 8px; border-radius: 6px; cursor: pointer; } .nats label.on { border-color: var(--gold); }
 .logs { max-height: 260px; overflow: auto; font-family: ui-monospace, monospace; font-size: 12px; display: grid; gap: 2px; }
 .logs .error { color: #ff8a80; } .logs .warn { color: #f0a43a; } .logs time { color: #666; }
+
+/* ---------- 04A-BIS : GIFT POWER SYSTEM (côté droit, sous le tableau, hors des zones couvertes par TikTok) ---------- */
+.boosts { position: absolute; top: 31%; right: 4%; width: 37%; display: grid; gap: 1cqw; }
+.bst { position: relative; display: grid; grid-template-columns: 6cqw 1fr auto; grid-template-areas: "f l t" "f d d"; column-gap: 1.4cqw; row-gap: .2cqw; align-items: center; padding: 1cqw 1.4cqw 1.4cqw; border-radius: 1cqw; background: rgba(7,8,11,.86); border: .2cqw solid var(--c); box-shadow: 0 0 2.2cqw color-mix(in srgb, var(--c) 45%, transparent); overflow: hidden; animation: bstIn .35s ease both; }
+.bst > .flag, .bst > img, .bst > svg { grid-area: f; width: 6cqw; height: auto; border-radius: .4cqw; }
+.bst b { grid-area: l; font-size: 2.7cqw; letter-spacing: .06em; color: var(--c); white-space: nowrap; }
+.bst small { grid-area: t; font-size: 2.6cqw; font-weight: 700; color: #fff; }
+.bst span { grid-area: d; font-size: 2.05cqw; color: #e8e8e8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bst i { position: absolute; left: 0; bottom: 0; height: .55cqw; background: var(--c); transition: width .1s linear; }
+@keyframes bstIn { from { opacity: 0; transform: translateX(6cqw); } to { opacity: 1; transform: none; } }
+.reg p.resting { font-size: 2.2cqw; color: #c9b27a; margin: 1.4cqw 0 0; }
+/* 04A-BIS : régie GIFT POWER SYSTEM */
+.power h3 { font-size: 14px; margin: 14px 0 6px; } .power h3 small, .power h2 small { font-weight: 400; color: #999; }
+.power table.rules { width: 100%; border-collapse: collapse; font-size: 13px; } .power .rules td { padding: 3px 6px 3px 0; white-space: nowrap; } .power .rules input:not([type]) { width: 9em; }
+.logs.short { max-height: 140px; }

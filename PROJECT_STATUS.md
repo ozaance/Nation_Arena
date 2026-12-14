@@ -1,3 +1,41 @@
+# Mission 04A-BIS — RDC et GIFT POWER SYSTEM : CLÔTURÉE (2026-12-14)
+
+Dernière mise à jour : 2026-12-14 (Claude Code). Validée par le porteur du projet (paramètres et plafond conservés, « Congo » = RDC, rotation à 9, mode simulation uniquement) ; commitée et poussée sur `feature/visual-overhaul`. Mission 04B non commencée. Rapports : `docs/04A-BIS/EQUILIBRAGE.md`, `docs/04A-BIS/CONFORMITE.md`. Captures privées : `private-assets/captures-04a-bis/`.
+
+- **Règle des cadeaux** : AGENTS.md mis à jour (bonus temporaires, plafonnés, équilibrés ; aucun but, aucune victoire ni aucune récompense financière garantis ; cadeaux réels activés seulement après validation TikTok).
+- **RDC, 9ᵉ nation** :
+  - code ISO COD, drapeau officiel (domaine public, Wikimedia Commons) ;
+  - tenues domicile (bleu, rayures rouges, liseré jaune) et extérieur (rouge), gardiens distincts ;
+  - alias Congo, RDC, DRC, RD Congo, Congo Kinshasa, 🇨🇩, Léopards (« Congo Brazzaville » est exclu) ;
+  - surnom « les Léopards » dans les commentaires.
+- **Rotation** : réserve de 9 nations, 8 par tournoi, une nation différente au repos à chaque tournoi (compteur persistant, nation au repos affichée aux inscriptions).
+- **GIFT POWER SYSTEM** :
+  - six bonus : SPEED, SHOOT, ATTACK, DEFENSE, KEEPER, SUPER ;
+  - réglages : 5–15 %, 5–15 s ; plafonds +15 % par caractéristique et 20 points par équipe ; 3 bonus actifs au plus ; prolongation sans cumul ; anti-spam ;
+  - affichage : pastilles (pseudo, nation, type, puissance, temps restant), anneau lumineux sous les joueurs, bandeau et annonce Piper ;
+  - régie : coupure immédiate, réglage des associations, cadeau simulé vers une nation choisie, bonus actifs.
+- **Cadeaux réels** : effets sportifs bloqués dans le code (`REAL_GIFT_EFFECTS_ENABLED = false`).
+- **Équilibrage** (2 campagnes de 8 000 matchs) :
+  - un bonus seul : +5 à +9 points de probabilité de victoire ;
+  - SUPER : +16 points ;
+  - plafond atteint en permanence : 66 % (l'adversaire gagne encore un match sur trois) ;
+  - mêmes bonus des deux côtés : 48 %, équilibre.
+- **Non-régression** : 60 matchs sans bonus rejoués à l'identique (test `golden`).
+- **Relecture finale** : un cadeau sans bonus (réel, coupure, anti-spam, cadeau non associé) reçoit désormais un seul remerciement (auparavant parfois deux).
+- **Tests** : 131 réussis, 2 ignorés (campagne d'équilibrage et voix, sur demande) ; compilation OK.
+- **Conformité** : principe des cadeaux à effet en jeu présent chez TikTok (LIVE Studio, Interactive Games). L'admissibilité de notre jeu (navigateur + OBS) n'est pas vérifiée : demande à déposer sur cp-game.tiktok.com.
+- **Essai OBS 30 min (720×1280, 30 i/s, Piper actif, un cadeau simulé toutes les 12 s)** :
+  - sortie 29,8 i/s, jeu 29,9 FPS ;
+  - pertes : 0,77 % au rendu, 0,11 % à l'encodage ;
+  - Piper : 0 erreur, délai moyen 0,42 s, 95 % sous 0,97 s ;
+  - mémoire graphique stable après chargement (aucune fuite) ;
+  - enregistrement privé dans ~/Movies, extrait de 60 s dans les captures.
+- **Limites** :
+  - cadeaux réels toujours bloqués : admissibilité TikTok à vérifier (demande sur cp-game.tiktok.com) ;
+  - « Congo » seul désigne la RDC ;
+  - le moteur sans spectateurs actifs a servi aux mesures ;
+  - les captures headless (rendu logiciel) sont moins nettes que les captures OBS.
+
 # Mission 04A — Préparation de la diffusion live : CLÔTURÉE (2026-12-14)
 
 Dernière mise à jour : 2026-12-14 (Claude Code). Détails : `docs/04A/RAPPORT.md` (§11 vérifications finales, §12 voix), `docs/04A/VOIX.md`, guide : `docs/04A/GUIDE.md`. Validée par le porteur du projet ; voix A retenue par défaut ; commitée et poussée sur `feature/visual-overhaul`.

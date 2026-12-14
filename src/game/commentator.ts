@@ -1,5 +1,6 @@
 import type { Game } from './game';
 import { nationById } from '../engine/nations';
+import { BOOST_INFO } from '../engine/boosts';
 
 export interface TTSProvider { speak(text: string, urgent: boolean): Promise<void>; cancel(): void; readonly name: string }
 
@@ -85,6 +86,18 @@ export const PRELOAD_LINES = ['BUUUT !', 'Coup de sifflet final !', "Coup d'envo
   ...SCORES.map((s) => `${s} !`), ...SCORES.map((s) => `${s}.`)];
 export type Line = { text: string; prio: number };
 
+/** Nation avec son article (« la France », « le Brésil ») ; surnom quand il existe (« les Léopards »). */
+const ART: Record<string, string> = {
+  fra: 'la France', bra: 'le Brésil', arg: "l'Argentine", mar: 'le Maroc', sen: 'le Sénégal', esp: "l'Espagne", por: 'le Portugal', alg: "l'Algérie",
+  ger: "l'Allemagne", ita: "l'Italie", eng: "l'Angleterre", civ: "la Côte d'Ivoire", cmr: 'le Cameroun', nga: 'le Nigeria', jpn: 'le Japon', mex: 'le Mexique', cod: 'la RD Congo',
+};
+export const withArticle = (id: string) => ART[id] ?? nationById(id).name;
+/** « pour la France », « pour le Brésil », « pour les Léopards » (jamais « pour le les… »). */
+export const forNation = (id: string, preferNick = true) => {
+  const n = nationById(id); const x = preferNick && n.nick ? n.nick : withArticle(id);
+  return x.startsWith('le ') ? `pour le ${x.slice(3)}` : x.startsWith('les ') ? `pour les ${x.slice(4)}` : `pour ${x}`;
+};
+
 /** Transforme les événements réels du moteur en phrases, avec file de priorité (les lignes périmées sont abandonnées). */
 export class Commentator {
   onLine: (l: Line) => void = () => {};
@@ -117,7 +130,11 @@ export class Commentator {
     b.on('post', () => this.say(pick(FIXED.post), 2));
     b.on('tackle', ({ pid }) => { if (Math.random() < 0.35) this.say(`Beau tacle de ${this.nm(pid)}.`, 0); });
     b.on('dribble', ({ pid }) => this.say(pick([`${this.nm(pid)} efface son adversaire !`, `Crochet de ${this.nm(pid)} !`]), 1));
-    b.on('goal', ({ team, pid, own, score }) => this.say(own ? `But contre son camp ! ${this.nat(team)} en profite. ${score[0]} à ${score[1]}.` : `BUUUT ! ${this.nm(pid)} marque pour ${this.nat(team)} ! ${score[0]} à ${score[1]} !`, 3));
+    b.on('goal', ({ team, pid, own, score }) => {
+      const id = this.game.teams![team]; const nick = nationById(id).nick; // 04A-BIS : surnom (« les Léopards ») une fois sur deux
+      const who = nick && Math.random() < 0.5 ? nick : this.nat(team);
+      this.say(own ? `But contre son camp ! ${who.charAt(0).toUpperCase() + who.slice(1)} en profite. ${score[0]} à ${score[1]}.` : `BUUUT ! ${this.nm(pid)} marque pour ${who} ! ${score[0]} à ${score[1]} !`, 3);
+    });
     b.on('penalties', () => this.say(FIXED.penalties, 3));
     b.on('penalty', ({ pid, scored }) => this.say(scored ? `${this.nm(pid)} transforme !` : `${this.nm(pid)} échoue !`, 2));
     b.on('qualified', ({ nationId, stage, result }) => {
@@ -126,7 +143,12 @@ export class Commentator {
     });
     b.on('champion', ({ nationId }) => setTimeout(() => this.say(`${nationById(nationId).name} remporte le tournoi NATIONS ARENA ! Champion !`, 3), 4500));
     b.on('join', ({ name, nationId, result }) => { if (result !== 'locked') this.say(`Bienvenue ${name}, qui rejoint ${nationById(nationId).name} !`, 0); });
-    b.on('gift', ({ name }) => this.say(`Merci ${name} pour le cadeau !`, 1));
+    // 04A-BIS : chaque cadeau est remercié une seule fois : par l'annonce du bonus, ou par « Merci » s'il n'en donne pas. Ton neutre, sans pression ni promesse.
+    b.on('boost', ({ boost, nationId, renewed }) => {
+      const k = BOOST_INFO[boost.kind].spoken;
+      this.say(renewed ? `${k} prolongé ${forNation(nationId)} ! Merci ${boost.name} !` : `${k} ${forNation(nationId)} ! Merci ${boost.name} pour ton soutien !`, 2);
+    });
+    b.on('boostRejected', ({ name }) => this.say(`Merci ${name} pour le cadeau !`, 1)); // cadeau sans bonus (coupure, cadeau réel, anti-spam…) : simple remerciement
     b.on('phase', ({ phase }) => { if (phase === 'registration') this.say(FIXED.registration, 3); });
   }
 }

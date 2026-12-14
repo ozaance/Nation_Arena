@@ -13,6 +13,9 @@ CFG = json.loads((ROOT / "tools/voice/voix.json").read_text(encoding="utf-8"))
 # Prononciation : sigles et mots que la synthèse lit mal. Appliqué avant la synthèse, le texte affiché ne change pas.
 LEXIQUE = [
     (r"\bRDC\b", "R D C"), (r"\bRD Congo\b", "R D Congo"), (r"\bDRC\b", "D R C"),
+    # 04A-BIS : noms des bonus (affichés en anglais, prononcés à la française)
+    (r"\b[Ss]peed\b", "Spide"), (r"\b[Ss]hoot\b", "Choute"), (r"\b[Aa]ttack\b", "Atake"), (r"\b[Dd]efense\b", "Défense"),
+    (r"\b[Kk]eeper\b", "Kipeur"), (r"\b[Bb]oost\b", "boust"),
 ]
 
 

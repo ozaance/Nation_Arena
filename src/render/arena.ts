@@ -3,6 +3,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRe
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { F } from '../engine/sim';
 import { nationById, type Nation } from '../engine/nations';
+import { BOOST_INFO } from '../engine/boosts';
 import type { Game } from '../game/game';
 import { Stadium } from './stadium';
 import { chooseKits, deltaE, type Kit, type MatchKits } from './kits';
@@ -23,6 +24,10 @@ interface Snap { p: Float32Array; b: [number, number, number, number]; owner: nu
 const SKINS = ['#f1c7a5', '#d9a47c', '#b07a52', '#8a5a3a', '#5e3b26', '#e8b890'];
 const HAIRS = ['#1b1410', '#3a2516', '#0d0d0d', '#6b4a2b', '#c9a15a', '#222'];
 
+/** 04A-BIS : anneau des bonus (géométrie partagée, un matériau par équipe : coût négligeable). */
+const AURA_GEO = new THREE.RingGeometry(0.62, 0.86, 40);
+const AURA_MAT = [0, 1].map(() => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+
 /** 04A : ombre de contact partagée par tous les joueurs (créée une fois au lieu de 10 par match). */
 const BLOB_GEO = new THREE.PlaneGeometry(1.25, 1.25);
 
@@ -33,7 +38,9 @@ function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => 
 
 interface PlayerRig { g: THREE.Group; body: THREE.Group; head: THREE.Group; legL: THREE.Group; legR: THREE.Group; armL: THREE.Group; armR: THREE.Group; mouth: THREE.Mesh; details: THREE.Group; label: CSS2DObject; tag: HTMLDivElement; hero?: SenegalCharacter; motion?: HeroMotion;
   /** 03D : geste ponctuel imposé par un événement (passe, frappe, tacle, arrêt) et sa durée restante ; vitesse lissée. */
-  act?: HeroMotion; actT?: number; spd?: number }
+  act?: HeroMotion; actT?: number; spd?: number;
+  /** 04A-BIS : anneau lumineux sous le joueur quand son équipe a un bonus actif. */
+  aura?: THREE.Mesh }
 
 export class Arena {
   renderer: THREE.WebGLRenderer; labels = new CSS2DRenderer(); scene = new THREE.Scene();
@@ -259,8 +266,9 @@ export class Arena {
     const label = new CSS2DObject(tag); label.position.y = 2.62; g.add(label);
     const shadow = new THREE.Mesh(BLOB_GEO, this.blobMat); // 04A : géométrie partagée (évite une fuite à chaque match)
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.015; g.add(shadow);
+    const aura = this.makeAura(i); g.add(aura);
     this.scene.add(g);
-    return { g, body, head, legL, legR, armL, armR, mouth, details, label, tag };
+    return { g, body, head, legL, legR, armL, armR, mouth, details, label, tag, aura };
   }
 
   /** Joueur basé sur le personnage Sénégal privé (03B-bis) avec la tenue de sa nation. */
@@ -278,9 +286,24 @@ export class Arena {
     const label = new CSS2DObject(tag); label.position.y = 2.5; g.add(label);
     const shadow = new THREE.Mesh(BLOB_GEO, this.blobMat); // 04A : géométrie partagée (évite une fuite à chaque match)
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.015; g.add(shadow);
+    const aura = this.makeAura(i); g.add(aura);
     this.scene.add(g);
     const e = () => new THREE.Group();
-    return { g, body: e(), head: e(), legL: e(), legR: e(), armL: e(), armR: e(), mouth: new THREE.Mesh(), details: e(), label, tag, hero };
+    return { g, body: e(), head: e(), legL: e(), legR: e(), armL: e(), armR: e(), mouth: new THREE.Mesh(), details: e(), label, tag, hero, aura };
+  }
+
+  private makeAura(i: number) {
+    const m = new THREE.Mesh(AURA_GEO, AURA_MAT[i < 5 ? 0 : 1]); m.rotation.x = -Math.PI / 2; m.position.y = 0.03; m.visible = false; m.renderOrder = 1; return m;
+  }
+  /** 04A-BIS : effet léger des bonus actifs (anneau pulsant de la couleur du dernier bonus de l'équipe). */
+  private updateAuras() {
+    const act = this.game.phase === 'match' ? this.game.match?.boosts.active ?? [] : [];
+    for (const t of [0, 1] as const) {
+      const last = act.filter((b) => b.team === t).at(-1);
+      AURA_MAT[t].opacity = last ? 0.45 + 0.25 * Math.sin(this.t * 6 + t) : 0;
+      if (last) AURA_MAT[t].color.set(BOOST_INFO[last.kind].color);
+    }
+    for (let i = 0; i < this.rigs.length; i++) { const a = this.rigs[i].aura; if (a) a.visible = AURA_MAT[i < 5 ? 0 : 1].opacity > 0; }
   }
 
   private syncTeams() {
@@ -327,6 +350,7 @@ export class Arena {
     } else if (m && showPlayers) s = this.snap();
     this.replaying = !!this.replay;
     if (s) this.apply(s, dt);
+    this.updateAuras();
     this.trophy.visible = g.phase === 'ceremony';
     if (this.trophy.visible) { this.trophy.rotation.y += dt * 0.6; this.trophy.position.set(0, 0, 0); this.ceremonyPose(dt); }
     this.stadium.setCeremony(g.phase === 'ceremony'); this.stadium.update(this.t, this.excitement);

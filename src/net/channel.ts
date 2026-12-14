@@ -2,7 +2,10 @@
 export type Msg =
   | { t: 'cmd'; action: 'start' | 'pause' | 'resume' | 'restart' | 'skipReg' | 'resetBoard' }
   | { t: 'chat'; userId: string; name: string; text: string }
-  | { t: 'gift'; userId: string; name: string; gift: string; count: number }
+  // Cadeau SIMULÉ uniquement (régie) : aucun message du canal ne peut produire un cadeau réel.
+  | { t: 'gift'; userId: string; name: string; gift: string; count: number; nationId?: string; eventId?: string }
+  // 04A-BIS : GIFT POWER SYSTEM (activation / coupure immédiate, associations cadeau → bonus)
+  | { t: 'power'; enabled?: boolean; rules?: unknown }
   | { t: 'config'; nations?: string[]; volume?: number; voice?: boolean; quality?: string; regSeconds?: number; eleven?: { key: string; voice: string } | null }
   | { t: 'status'; s: Record<string, unknown> }
   | { t: 'log'; level: string; msg: string; at: number };
